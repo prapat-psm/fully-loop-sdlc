@@ -14,9 +14,10 @@ function network(){
   console.log('Tailscale online · visible mobile peers online',phones.filter(x=>x.Online).length,'of',phones.length);
 }
 function flow(mode:string,path:string,out:string){
+  assert(['build','check'].includes(mode)&&path&&out,'Usage: main.ts flow build|check <flow.json> <flow.md>');
   const report=render(JSON.parse(read(path)));
   if(mode==='build')writeFileSync(out,report);
-  else assert(mode==='check'&&read(out)===report,'Flow outdated or invalid mode');
+  else assert(read(out)===report,'Flow outdated. Run flow build.');
   console.log('Flow PASS',out);
 }
 function main(){
@@ -27,7 +28,10 @@ function main(){
       const ok=spawnSync(cmd,args,{stdio:'ignore'}).status===0;
       console.log(cmd,ok?'OK':'unavailable');if(!ok)process.exitCode=1;
     }
-    return network();
+    for(const [name,ok] of [['node',Number(process.versions.node.split('.')[0])>=24],['skills',existsSync('.agents/skills/agile-orchestrator/route.md')&&existsSync('.agents/skills/flow-generator/SKILL.md')]] as const){
+      console.log(name,ok?'OK':name==='node'?'needs version 24 or later':'missing in .agents/skills');if(!ok)process.exitCode=1;
+    }
+    return;
   }
   if(mode==='flow')return flow(action,input,out);
   if(mode==='check'&&action==='fail'||mode==='fail')return sprint(8,true);
