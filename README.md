@@ -8,7 +8,7 @@ work/
 ```
 
 ## เริ่มโปรเจกต์ใหม่
-ต้องมี Node.js 24 และ Git และ AI CLI ตัวใดตัวหนึ่ง ดู[เลือก AI](#เลือก-ai)
+ต้องมี Node.js 24, Git และ AI ตัวใดก็ได้ที่อ่านและแก้ไฟล์ได้
 
 1. บน GitHub กด **Use this template → Create a new repository** เลือก **Private**
 2. Clone มาวางข้างแอป แล้วรัน
@@ -37,19 +37,42 @@ npm run setup -- ../shop-app
 - งานรันใน git worktree ใหม่ ซึ่งไม่มี `.env.local` ถ้า `next build` ต้องใช้ค่า env ให้ตั้งค่าตัวอย่างที่ไม่ใช่ความลับใน shell ก่อน
 - ไม่มีขั้น lint เพราะสคริปต์ของบางแอปใช้ `--fix` ซึ่งแก้ไฟล์ระหว่างตรวจ
 
-## เลือก AI
+## ใช้งาน: เปิด AI ที่ถนัดแล้วสั่งได้เลย
+เปิด AI ในโฟลเดอร์นี้แล้วพิมพ์คำขอ ไม่ต้องตั้งค่าหรือบอกว่าใช้ AI ตัวไหน
+
+```text
+/epic-writer สร้างระบบ auth user และเก็บ point จากการซื้อได้
+/story-writer EP-001/ST-001
+/ai-workflow EP-001/ST-001/TK-001
+```
+
+|AI|วิธีเรียก|
+|---|---|
+|Claude Code, Grok, Qwen Code|`/epic-writer ...`|
+|Codex|`$epic-writer ...`|
+|Gemini และ AI อื่น|"ใช้ skill epic-writer สร้าง ..."|
+
+`epic-writer` ถามเท่าที่จำเป็น เขียนเอกสารใน `work/EP-001/` ด้วย `ai-workflow` แล้วแตกเป็น Story มันหยุดให้คุณอนุมัติ design และ plan ใน Terminal และยังไม่เขียนโค้ด
+
+ไฟล์จริงของทุก skill อยู่ใน `.agents/skills/` ส่วน `.claude/skills/` เป็น symlink เพราะ Claude Code ไม่อ่าน `.agents/skills/` เมื่อเพิ่ม skill ให้รัน `ln -s ../../.agents/skills/NAME .claude/skills/NAME` บน Windows ให้เปิด `git config core.symlinks true` ก่อน clone
+
+## ให้โปรแกรมเปิด AI แทนคุณ (ไม่บังคับ)
 กติกาทั้งหมดอยู่ใน `AGENTS.md` และ `.agents/skills/` เป็น Markdown ธรรมดา AI ที่อ่านไฟล์ได้จึงใช้ชุดเดียวกัน `CLAUDE.md` กับ `GEMINI.md` มีแค่บรรทัดที่ชี้มาที่ `AGENTS.md`
 
-`npm run plan` และ `npm run delivery -- run` เปิด AI CLI ให้เอง ถ้าในเครื่องมีตัวเดียวจะใช้ตัวนั้น ถ้ามีหลายตัวให้เลือกก่อน
+ส่วนนี้ใช้เฉพาะเมื่อรัน `npm run plan` หรือ `npm run delivery -- run` จาก Terminal ซึ่งโปรแกรมต้องรู้ว่าจะเปิด CLI ตัวไหน ถ้าในเครื่องมีตัวเดียวจะใช้ตัวนั้น ถ้ามีหลายตัวให้เลือกก่อน
 
 ```bash
-npm run agent -- use claude        # codex, claude, gemini, copilot
+npm run agent -- use claude        # codex, claude, gemini, copilot, grok, qwen
 npm run agent -- custom opencode run --auto {prompt}   # CLI อื่น
 npm run agent                      # ดูตัวที่ใช้อยู่
+npm run agent -- test              # ลองให้ AI เขียนไฟล์และรันคำสั่งสั้นๆ ก่อนใช้โควตาวางแผนจริง
 npm run doctor                     # ตรวจเครื่องและการติดตั้ง
 ```
 
-- 4 ตัวในรายการเปิด sandbox ของตัวเองให้ บน Linux, Claude ต้องมี `bubblewrap` กับ `socat` และ Gemini ต้องมี Docker หรือ Podman
+- ทุกตัวในรายการเปิด sandbox ของตัวเองให้ บน Linux, Claude ต้องมี `bubblewrap` กับ `socat`, Grok ต้องมี `bubblewrap` ส่วน Gemini และ Qwen ต้องมี Docker หรือ Podman
+- `grok` คือ CLI ทางการของ xAI (`@xai-official/grok`) ตัวนี้อาจแค่เตือนแล้วทำงานต่อ ถ้าเปิด sandbox ไม่ได้
+- รันใน Terminal ปกติ ถ้าเปิดซ้อนใน Claude Code อีกที Claude ตัวในอาจไม่ได้สิทธิ์เขียนไฟล์
+- รันกับ AI จริงแล้วคือ Codex (`plan`) และ Claude (`delivery`) ตัวอื่นให้รัน `npm run agent -- test` ก่อน
 - CLI ที่ตั้งด้วย `custom` ไม่มีการจำกัดสิทธิ์จาก Fully Loop ให้ตรวจ flag เอง
 - ค่าที่เลือกอยู่ใน `agent.local.json` เฉพาะเครื่อง เปลี่ยน AI หลัง preview ต้องอนุมัติใหม่
 - เพิ่ม AI ในรายการได้ที่ตาราง `builtin` ใน `agents.ts`

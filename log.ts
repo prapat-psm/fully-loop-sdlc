@@ -33,12 +33,15 @@ export async function execute(cwd:string,[bin,...args]:string[],file:string,show
     log.write(full?'[log truncated]\n':text+'\n');
   };
   // Agents must not wait for input.
-  const child=spawn(bin,args,{cwd,stdio:['ignore','pipe','pipe'],timeout:1200000});
+  const child=spawn(bin,args,{cwd,stdio:['ignore','pipe','pipe']});
+  // Not spawn's own timeout: in some Node versions it keeps running after ENOENT and holds the process open.
+  const timer=setTimeout(()=>child.kill(),1200000);
   for(const stream of [child.stdout,child.stderr])createInterface({input:stream,crlfDelay:Infinity}).on('line',write);
   const exit=await new Promise<number>(done=>{
     child.on('error',e=>{write('Cannot start '+bin+': '+(e as NodeJS.ErrnoException).code);done(-1)});
     child.on('close',(code,signal)=>{if(signal)write('Stopped by '+signal);done(code??-1)});
   });
+  clearTimeout(timer);
   // Let readline deliver a last line that had no newline.
   await new Promise(setImmediate);
   log.end();

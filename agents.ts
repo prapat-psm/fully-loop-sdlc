@@ -1,6 +1,7 @@
 // The only file that knows how to start an AI CLI. Skills, tickets and checks stay agent-neutral.
 import {spawnSync} from 'node:child_process';
-import {existsSync,readFileSync,writeFileSync} from 'node:fs';
+import {existsSync,mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import assert from 'node:assert/strict';
 
@@ -11,7 +12,9 @@ const builtin:Record<string,{command:string[];check:string[]}>={
   claude:{command:['claude','-p',slot,'--permission-mode','acceptEdits','--permission-prompts','none','--strict-mcp-config','--settings',
     JSON.stringify({sandbox:{enabled:true,autoAllowBashIfSandboxed:true,allowUnsandboxedCommands:false,failIfUnavailable:true}})],check:['auth','status']},
   gemini:{command:['gemini','--sandbox','--skip-trust','--approval-mode','yolo','-p',slot],check:['--version']},
-  copilot:{command:['copilot','-p',slot,'--sandbox','--allow-all-tools','--no-ask-user','--disable-builtin-mcps','--deny-tool=shell(git push)','--deny-tool=shell(git commit)'],check:['--version']}
+  copilot:{command:['copilot','-p',slot,'--sandbox','--allow-all-tools','--no-ask-user','--disable-builtin-mcps','--deny-tool=shell(git push)','--deny-tool=shell(git commit)'],check:['--version']},
+  grok:{command:['grok','-p',slot,'--sandbox','workspace','--always-approve','--deny','MCPTool','--deny','Bash(git push*)','--deny','Bash(git commit*)'],check:['--version']},
+  qwen:{command:['qwen','--sandbox=true','--approval-mode','yolo','--allowed-mcp-server-names','none','-p',slot],check:['--version']}
 };
 export const names=Object.keys(builtin);
 export interface Agent {name:string;command:string[]}
@@ -48,6 +51,18 @@ export function health(agent:Agent,isReady:Ready=ready){
   const known=Object.hasOwn(builtin,agent.name)?builtin[agent.name].check:['--version'];
   return isReady(agent.command[0],known);
 }
+// Planning needs both abilities. A small prompt finds a missing one before a full plan spends quota.
+export function probe(agent:Agent){
+  const dir=mkdtempSync(join(tmpdir(),'fully-loop-agent-'));
+  try{
+    spawnSync('git',['init','-q'],{cwd:dir});
+    mkdirSync(join(dir,'planning'));
+    writeFileSync(join(dir,'probe.mjs'),"import {writeFileSync} from 'node:fs';\nwriteFileSync('planning/command.txt','ok');\n");
+    const [bin,...args]=fill(agent,'สร้างไฟล์ planning/file.txt มีข้อความ ok ด้วยเครื่องมือเขียนไฟล์ แล้วรันคำสั่ง node probe.mjs หนึ่งครั้ง ไม่ต้องทำอย่างอื่น ถ้าถูกปฏิเสธให้บอกข้อความที่ได้');
+    const exit=spawnSync(bin,args,{cwd:dir,stdio:['ignore','inherit','inherit'],timeout:300000}).status;
+    return {exit,file:existsSync(join(dir,'planning/file.txt')),command:existsSync(join(dir,'planning/command.txt'))};
+  }finally{rmSync(dir,{recursive:true,force:true})}
+}
 
 if(import.meta.main){
   try{
@@ -55,9 +70,14 @@ if(import.meta.main){
     const root=process.cwd();
     if(action==='use'&&name&&!rest.length)save(root,{name});
     else if(action==='custom'&&name)save(root,{name:name.split(/[\\/]/).at(-1)!,command:[name,...rest]});
-    else assert(!action,usage);
+    else assert(!action||action==='test'&&!name,usage);
     const agent=choose(root);
     console.log('ใช้ '+agent.name+': '+agent.command.join(' '));
     assert(installed(agent.command[0]),'ไม่พบคำสั่ง '+agent.command[0]+' ในเครื่อง ติดตั้งหรือเพิ่มใน PATH ก่อน');
+    if(action==='test'){
+      const r=probe(agent),mark=(ok:boolean)=>ok?'PASS':'FAIL';
+      console.log('เขียนไฟล์ '+mark(r.file)+' · รันคำสั่ง '+mark(r.command)+' · จบงาน '+mark(r.exit===0));
+      assert(r.file&&r.command&&r.exit===0,agent.name+' ยังใช้กับ SDLC นี้ไม่ได้ ตรวจการ login สิทธิ์ และ sandbox แล้วรันใน Terminal ปกติ ไม่ใช่ใน AI ตัวอื่น');
+    }
   }catch(e){console.error(e instanceof Error?e.message:'Failed');process.exitCode=1}
 }

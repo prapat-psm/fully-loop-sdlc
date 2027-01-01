@@ -1,7 +1,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtempSync,readFileSync,rmSync} from 'node:fs';
-import {join} from 'node:path';
+import {spawnSync} from 'node:child_process';
+import {join,resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
 import {tmpdir} from 'node:os';
 import {execute,redactor} from './log.ts';
 
@@ -22,6 +24,13 @@ test('a command that is not installed explains itself',async t=>{
   const file=join(dir,'a.log');
   assert.equal(await execute(dir,['no-such-command-fl'],file,()=>{}),-1);
   assert.match(readFileSync(file,'utf8'),/Cannot start no-such-command-fl: ENOENT/);
+});
+test('the program ends at once after a missing command',t=>{
+  const dir=mkdtempSync(join(tmpdir(),'fl-log-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const script='import {execute} from '+JSON.stringify(pathToFileURL(resolve('log.ts')).href)+';await execute('+JSON.stringify(dir)+',["no-such-command-fl"],'+JSON.stringify(join(dir,'a.log'))+')';
+  const r=spawnSync(process.execPath,['--input-type=module','-e',script],{timeout:15000,encoding:'utf8'});
+  assert.equal(r.status,0,r.signal+r.stderr);
 });
 test('removes common token formats and leaves normal output alone',()=>{
   const clean=redactor({});
