@@ -22,7 +22,7 @@ function runner(root:string) {
   assert(installed(bin),'ไม่พบคำสั่ง '+bin+' ในเครื่อง ติดตั้งหรือเพิ่มใน PATH ก่อน');
   return (cwd:string)=>{
     const cmd=spawnSync(bin,args,{cwd,stdio:['ignore','inherit','inherit']}); // Some CLIs wait for stdin to close.
-    assert(cmd.status===0,agent.name+' failed. Check installation and login.');
+    assert(cmd.status===0,agent.name+' failed. Check installation and login, then run npm run agent -- test.');
   };
 }
 

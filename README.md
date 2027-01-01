@@ -43,13 +43,17 @@ npm run setup -- ../shop-app
 `npm run plan` และ `npm run delivery -- run` เปิด AI CLI ให้เอง ถ้าในเครื่องมีตัวเดียวจะใช้ตัวนั้น ถ้ามีหลายตัวให้เลือกก่อน
 
 ```bash
-npm run agent -- use claude        # codex, claude, gemini, copilot
+npm run agent -- use claude        # codex, claude, gemini, copilot, grok, qwen
 npm run agent -- custom opencode run --auto {prompt}   # CLI อื่น
 npm run agent                      # ดูตัวที่ใช้อยู่
+npm run agent -- test              # ลองให้ AI เขียนไฟล์และรันคำสั่งสั้นๆ ก่อนใช้โควตาวางแผนจริง
 npm run doctor                     # ตรวจเครื่องและการติดตั้ง
 ```
 
-- 4 ตัวในรายการเปิด sandbox ของตัวเองให้ บน Linux, Claude ต้องมี `bubblewrap` กับ `socat` และ Gemini ต้องมี Docker หรือ Podman
+- ทุกตัวในรายการเปิด sandbox ของตัวเองให้ บน Linux, Claude ต้องมี `bubblewrap` กับ `socat`, Grok ต้องมี `bubblewrap` ส่วน Gemini และ Qwen ต้องมี Docker หรือ Podman
+- `grok` คือ CLI ทางการของ xAI (`@xai-official/grok`) ตัวนี้อาจแค่เตือนแล้วทำงานต่อ ถ้าเปิด sandbox ไม่ได้
+- รันใน Terminal ปกติ ถ้าเปิดซ้อนใน Claude Code อีกที Claude ตัวในอาจไม่ได้สิทธิ์เขียนไฟล์
+- รันกับ AI จริงแล้วเฉพาะ Codex ตัวอื่นให้รัน `npm run agent -- test` ก่อน
 - CLI ที่ตั้งด้วย `custom` ไม่มีการจำกัดสิทธิ์จาก Fully Loop ให้ตรวจ flag เอง
 - ค่าที่เลือกอยู่ใน `agent.local.json` เฉพาะเครื่อง เปลี่ยน AI หลัง preview ต้องอนุมัติใหม่
 - เพิ่ม AI ในรายการได้ที่ตาราง `builtin` ใน `agents.ts`
