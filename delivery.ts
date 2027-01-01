@@ -37,16 +37,19 @@ export function link(root:string,path:string,origin:string,profile:string,branch
   verify(root,config);
   writeFileSync(join(root,'codebase.local.json'),JSON.stringify(config,null,2),{flag:'wx',mode:0o600});
 }
-export function prepare(root:string,file:string){
+export function linked(root:string){
   const settings=join(root,'codebase.local.json');
   assert(existsSync(settings),'Run delivery link first');
   const config:Link=JSON.parse(get(settings));
-  const base=verify(root,config);
+  return {config,base:verify(root,config),checks:profiles[config.profile]};
+}
+export function prepare(root:string,file:string){
+  const {config,base,checks}=linked(root);
   const key=basename(file,'.md');
   assert(/^[A-Z][A-Z0-9]*-\d+$/.test(key)&&file.endsWith('.md'),'Use a ticket file such as APP-1.md');
   const task=get(file).trim();
   assert(task&&task.length<24000,'Empty or oversized task');
-  const data={key,task,config,base,agent:choose(root),checks:profiles[config.profile]};
+  const data={key,task,config,base,agent:choose(root),checks};
   return {...data,revision:digest(JSON.stringify(data))};
 }
 type Job=(cwd:string,args:string[],log:string)=>number|Promise<number>;

@@ -4,7 +4,7 @@ import {existsSync,mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from
 import {dirname,join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {spawnSync} from 'node:child_process';
-import {approve,bug,done,handoff,inspect,list,next,note,parsePlan,refresh,startReview} from './work.ts';
+import {approve,bug,create,done,handoff,inspect,list,next,note,parsePlan,refresh,startReview} from './work.ts';
 
 function fixture(t:{after:(fn:()=>void)=>void}){
   const root=mkdtempSync(join(tmpdir(),'work-'));
@@ -25,7 +25,7 @@ function fixture(t:{after:(fn:()=>void)=>void}){
   const planned=(key:string)=>{fill(key,'spec');fill(key,'design');fill(key,'diagram');if(!/(TK|BUG)/.test(key))pass(key,'design');fill(key,'plan');return pass(key,'plan')};
   return {root,write,fill,pass,planned};
 }
-test('Epic to Story to Task closes back to the Epic',t=>{
+test('Epic to Story to Task closes back to the Epic',async t=>{
   const {root,write,fill,pass,planned}=fixture(t);
   const task='EP-001/ST-001/TK-001';
   write('work/EP-001/ticket.md','จองห้อง AC-01');
@@ -35,9 +35,9 @@ test('Epic to Story to Task closes back to the Epic',t=>{
   assert.deepEqual(planned(task),['work/'+task+'/TK-001.md']);
   assert.equal(inspect(root,task).state,'BUILD');
   assert.deepEqual(inspect(root,'EP-001').children,['EP-001/ST-001']);
-  assert.throws(()=>startReview(root,task),/SUB-01/);
+  await assert.rejects(()=>startReview(root,task),/SUB-01/);
   done(root,task,'SUB-01','test 1/1');
-  startReview(root,task);
+  await startReview(root,task);
   assert.equal(inspect(root,task).state,'REVIEW');
   fill(task,'review');pass(task,'review');
   for(const key of ['EP-001/ST-001','EP-001']){fill(key,'review');pass(key,'review')}
@@ -71,10 +71,10 @@ test('an edit after approval needs a new approval',t=>{
   assert.match(r.problems[0],/อนุมัติใหม่/);
   assert.throws(()=>approve(root,'TK-001','plan','000000000000'),/revision/);
 });
-test('review needs evidence for every AC',t=>{
+test('review needs evidence for every AC',async t=>{
   const {root,write,fill,planned}=fixture(t);
   write('work/TK-001/ticket.md','งาน AC-01');
-  planned('TK-001');done(root,'TK-001','SUB-01','ผ่าน');startReview(root,'TK-001');
+  planned('TK-001');done(root,'TK-001','SUB-01','ผ่าน');await startReview(root,'TK-001');
   fill('TK-001','review',s=>s.replace('PASS','FAIL'));
   assert.match(inspect(root,'TK-001').problems[0],/AC-01/);
 });
@@ -116,12 +116,23 @@ test('a bug found on the way keeps the Story open, and history reaches status, w
   assert.match(read(handoff(root,task)),/BUG-002 · SPEC/);
   assert.match(read(handoff(root,'EP-001')),/BUG-001 · SPEC/);
 });
-test('a re-approved plan must be built again',t=>{
+test('a re-approved plan must be built again',async t=>{
   const {root,write,planned}=fixture(t);
   write('work/TK-001/ticket.md','งาน AC-01');
   planned('TK-001');done(root,'TK-001','SUB-01','ผ่าน');
   const plan=readFileSync(join(root,'work/TK-001/plan.md'),'utf8');
   write('work/TK-001/plan.md',plan+'\n');
   approve(root,'TK-001','plan',inspect(root,'TK-001').approve!.revision);
-  assert.throws(()=>startReview(root,'TK-001'),/SUB-01/);
+  await assert.rejects(()=>startReview(root,'TK-001'),/SUB-01/);
+});
+test('opens the next number of each type and rejects a missing or wrong parent',t=>{
+  const {root}=fixture(t);
+  assert.equal(create(root,'EP','จองห้อง'),'EP-001');
+  assert.equal(create(root,'EP','รายงาน'),'EP-002');
+  assert.equal(create(root,'EP-001/ST','ดูเวลาว่าง'),'EP-001/ST-001');
+  assert.equal(create(root,'EP-001/ST-001/TK','ตาราง'),'EP-001/ST-001/TK-001');
+  assert.equal(create(root,'TK','แก้ Header'),'TK-001');
+  assert.match(readFileSync(join(root,'work/EP-002/ticket.md'),'utf8'),/^# EP-002 รายงาน\n/);
+  for(const place of ['ST','EP-009/ST','EP-001/EP','../EP','X'])assert.throws(()=>create(root,place,'x'),place);
+  assert.throws(()=>create(root,'EP',' '),/ชื่องาน/);
 });
