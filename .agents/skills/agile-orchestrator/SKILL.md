@@ -56,5 +56,5 @@ description: ใช้เมื่อต้องแปลง brief.md เป็
 - รหัส FR/NFR ทุกตัวจาก brief ปรากฏใน `prd.md`, `stories.md` และ `tests.md`
 - งานหลักทุกใบใน `sprint.md` อยู่ใน `estimates.json` ตรงกันทั้งสองทาง แต้มมากกว่า 0 และไม่เกิน 21 ต่อ Sprint
 - แต้มต่อ Sprint ไม่เกินงบใน brief เมื่อ brief เขียนแบบ `13 SP ต่อ Sprint`
-- Story ใน `estimates.json` ทุกใบมีหัวข้อใน `stories.md`, มี AC, ทุก AC มี Test, แต้มตรงกัน และงานที่ `ขึ้นกับ` อยู่ใน Sprint ก่อนหน้าหรือ Sprint เดียวกัน
+- Story ใน `estimates.json` ทุกใบมีหัวข้อใน `stories.md`, มี AC, ทุก AC มี Test, แต้มตรงกัน และงานที่ `ขึ้นกับ` อยู่ก่อนหน้าใน `estimates.json` แม้อยู่ใน Sprint เดียวกัน
 - `flow.md` สร้างจาก `flow.json` ล่าสุด ดู skill `flow-generator`

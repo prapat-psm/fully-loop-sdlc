@@ -9,8 +9,15 @@ const names=[...['brief','discovery','prd','scope','epics','stories','tests','ta
 export const requirements=(text:string)=>new Set(text.match(/\bN?FR-\d+\b/g));
 // Subtasks resolve to their parent, which carries the points.
 const mainIssues=(text:string)=>new Set(text.match(/(?<![\w\/-])(EP-\d{3,}\/(ST|TK|BUG)|(TK|BUG))-\d{3,}(?!\d)/g));
-// "13 SP ต่อ Sprint", "13 SP/Sprint" "Sprint ละ 13 SP" or "งบ Sprint 13 SP" in the brief can only lower the ceiling.
-export const budget=(brief:string)=>Math.min(ceiling,...[...brief.matchAll(/(\d+)\s*SP\s*(?:ต่อ|\/|per)\s*Sprint|Sprint\s*(?:ละ)?\s*(?:ไม่เกิน)?\s*(\d+)\s*SP/gi)].map(x=>Number(x[1]??x[2])));
+// Reads "13 SP ต่อ Sprint", "งบ Sprint: 13 SP", "สปรินต์ละ 13 แต้ม" and similar. A brief can only lower the ceiling.
+const unit='(?:SP|แต้ม|(?:story )?points?)',sprint='(?:Sprint|สปรินต์|สปรินท์)';
+const amounts=new RegExp('(\\d+)\\s*'+unit+'\\s*(?:ต่อ|/|per)\\s*'+sprint+'|'+sprint+'\\s*(?:ละ|ไม่เกิน|คือ|:|=|\\s)*(\\d+)\\s*'+unit,'gi');
+export function budget(brief:string){
+  const found=[...brief.matchAll(amounts)].map(x=>Number(x[1]??x[2]));
+  const unread=brief.split('\n').find(x=>/งบ|budget/i.test(x)&&new RegExp(sprint,'i').test(x)&&new RegExp(unit,'i').test(x)&&!x.match(amounts));
+  assert(!unread,'อ่านงบ Sprint ใน brief.md ไม่ได้ ให้เขียนแบบ "งบ Sprint 13 SP"');
+  return Math.min(ceiling,...found);
+}
 const story=/EP-\d{3,}\/ST-\d{3,}(?!\d)/;
 const acs=(text:string)=>text.match(/\bAC-\d+\b/g)??[];
 
@@ -33,10 +40,14 @@ function trace(stories:string,tests:string,estimates:Record<string,number>[]){
     const found=new Set(acs(text));
     assert(found.size,id+' ไม่มี AC ใน stories.md');
     for(const ac of found)assert(tested.has(id+' '+ac),'ไม่มี Test ของ '+id+' '+ac+' ใน tests.md');
+    const order=Object.keys(group);
+    for(const need of text.match(/^\W*ขึ้นกับ.*$/m)?.[0].match(new RegExp(story,'g'))??[]){
+      const at=sprintOf(need);
+      assert(at>=0&&(at<index||at===index&&order.indexOf(need)<order.indexOf(id)),id+' ขึ้นกับ '+need+' ซึ่งไม่ได้อยู่ก่อนหน้าใน estimates.json');
+    }
     const written=text.match(/^\W*แต้ม\W*(\d+)/m)?.[1];
-    assert(!written||Number(written)===points,id+' มีแต้มใน stories.md '+written+' แต่ใน estimates.json '+points);
-    for(const need of text.match(/^\W*ขึ้นกับ.*$/m)?.[0].match(new RegExp(story,'g'))??[])
-      assert(sprintOf(need)>=0&&sprintOf(need)<=index,id+' ขึ้นกับ '+need+' ซึ่งไม่ได้อยู่ใน Sprint ก่อนหน้าหรือ Sprint เดียวกัน');
+    assert(written,id+' ไม่มีบรรทัด แต้ม: ใน stories.md');
+    assert(Number(written)===points,id+' มีแต้มใน stories.md '+written+' แต่ใน estimates.json '+points);
   }
 }
 
@@ -61,6 +72,7 @@ export function validate(path:string, brief:string) {
   for(const name of ['discovery','scope','epics','tasks','state','sprint','risks','preview'])output(name+'.md');
   const estimates=JSON.parse(output('estimates.json'));
   assert(Array.isArray(estimates)&&estimates.length,'No sprint estimates');
+  const limit=budget(brief);
   const scheduled=new Set<string>(),listed=mainIssues(files.get('sprint.md')!);
   for(const group of estimates){
     assert(group&&typeof group==='object'&&!Array.isArray(group)&&Object.keys(group).length,'Invalid sprint');
@@ -70,7 +82,7 @@ export function validate(path:string, brief:string) {
     }
     assert(Object.values(group).every(x=>Number(x)>0),'Invalid estimate: main issues need more than 0 SP');
     const total=checkCapacity(Object.values(group));
-    assert(total<=budget(brief),'Sprint มี '+total+' SP เกินงบ '+budget(brief)+' SP ใน brief.md');
+    assert(total<=limit,'Sprint มี '+total+' SP เกินงบ '+limit+' SP');
   }
   for(const id of listed)assert(scheduled.has(id),'Unestimated issue '+id+' in sprint.md');
   const ids=requirements(brief);
@@ -88,7 +100,8 @@ if(import.meta.main){
   try{
     const [path,brief]=process.argv.slice(2);
     assert(path&&brief,'Usage: node validate.ts planning brief.md');
-    validate(path,read(brief));
-    console.log('Plan PASS');
+    const text=read(brief);
+    validate(path,text);
+    console.log('Plan PASS · งบที่ใช้ตรวจ '+budget(text)+' SP ต่อ Sprint');
   }catch(e){console.error(e instanceof Error?e.message:'Failed');process.exitCode=1}
 }

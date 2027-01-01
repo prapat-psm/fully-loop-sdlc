@@ -44,7 +44,7 @@ AC-02 เมื่อ <กรณีผิดพลาด> ต้อง <ผล�
 
 ## sprint.md และ estimates.json
 
-`estimates.json` เป็น array หนึ่งช่องต่อหนึ่ง Sprint
+`estimates.json` เป็น array หนึ่งช่องต่อหนึ่ง Sprint เรียงงานในช่องตามลำดับที่ต้องทำ
 
 ```json
 [{"EP-001/ST-001":3,"EP-001/ST-002":5},{"EP-002/ST-001":8}]

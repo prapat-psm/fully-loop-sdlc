@@ -98,6 +98,7 @@ for(const [name,file,value,reason] of [
   ['a scheduled story without points','sprint.md','EP-001/ST-001 EP-001/ST-002','Unestimated issue EP-001/ST-002'],
   ['an AC without a test','tests.md','|TC-001|EP-001/ST-001 AC-01|FR-11|EP-001/ST-002 AC-02|','ไม่มี Test ของ EP-001/ST-001 AC-02'],
   ['different points in stories','stories.md','## EP-001/ST-001\nFR-11\nAC-01\n**แต้ม:** 5','มีแต้มใน stories.md 5'],
+  ['a story without points','stories.md','## EP-001/ST-001\nFR-11\nAC-01','EP-001/ST-001 ไม่มีบรรทัด แต้ม:'],
   ['a dependency that is not scheduled','stories.md','## EP-001/ST-001\nFR-11\nAC-01\nขึ้นกับ: EP-001/ST-009','ขึ้นกับ EP-001/ST-009'],
   ['a scheduled story that is not written','stories.md','FR-11','ไม่มีหัวข้อ EP-001/ST-001'],
   ['a partial issue ID match','sprint.md','EP-001/ST-0011','Invalid or repeated issue EP-001/ST-001']
@@ -129,8 +130,22 @@ test('keeps a rejected plan for inspection',t=>{
   assert.equal(read(join(root,'planning-failed',id,'review.md')),'FAIL\nเหตุผล');
 });
 test('a brief can lower the sprint budget but never raise it',t=>{
-  assert.deepEqual(['ไม่เกิน 13 SP ต่อ Sprint','13 SP/Sprint','Sprint ละไม่เกิน 13 SP','งบ Sprint 13 SP ไม่เกิน 21 SP','40 SP ต่อ Sprint','FR-11'].map(budget),[13,13,13,13,21,21]);
+  assert.deepEqual(['ไม่เกิน 13 SP ต่อ Sprint','13 SP/Sprint','Sprint ละไม่เกิน 13 SP','งบ Sprint 13 SP ไม่เกิน 21 SP','งบ Sprint: 13 SP','งบต่อ Sprint คือ 13 SP','13 แต้มต่อ Sprint','13 story points per sprint','สปรินต์ละ 13 SP','40 SP ต่อ Sprint','FR-11'].map(budget),[13,13,13,13,13,13,13,13,13,21,21]);
+  assert.throws(()=>budget('งบ Sprint ... SP ไม่เกิน 21 SP'),/อ่านงบ Sprint/);
   const root=fixture(t);
   writeFileSync(join(root,'brief.md'),'FR-11 งบ 13 SP ต่อ Sprint');
   assert.throws(()=>plan(root,fakeAgent),/Sprint มี 21 SP เกินงบ 13 SP/);
+});
+test('a story comes after the story it depends on, also within one sprint',t=>{
+  const root=fixture(t);
+  const write=(ids:string)=>(cwd:string)=>{
+    fakeAgent(cwd);
+    const put=(name:string,data:string)=>writeFileSync(join(cwd,'planning',name),data);
+    put('sprint.md','EP-001/ST-001 EP-001/ST-002');
+    put('stories.md','## EP-001/ST-001\nFR-11\nAC-01\nขึ้นกับ: EP-001/ST-002\nแต้ม: 1\n## EP-001/ST-002\nAC-01\nแต้ม: 1');
+    put('tests.md','FR-11 EP-001/ST-001 AC-01 EP-001/ST-002 AC-01');
+    put('estimates.json',ids);
+  };
+  assert.throws(()=>plan(root,write('[{"EP-001/ST-001":1,"EP-001/ST-002":1}]')),/ไม่ได้อยู่ก่อนหน้า/);
+  plan(root,write('[{"EP-001/ST-002":1,"EP-001/ST-001":1}]'));
 });
