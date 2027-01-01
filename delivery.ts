@@ -11,9 +11,9 @@ const profiles:Record<string,string[][]>={
   node:[['node','--test']]
 };
 function git(cwd:string,...args:string[]){
-  const r=spawnSync('git',args,{cwd,encoding:'utf8',timeout:60000});
+  const r=spawnSync('git',['-c','core.quotePath=false',...args],{cwd,encoding:'utf8',timeout:60000});
   assert(r.status===0,'Git failed: '+args[0]+' (check repo, branch and Git configuration)');
-  return r.stdout.trim();
+  return r.stdout.trimEnd(); // Leading spaces are part of git status codes.
 }
 const get=(p:string)=>readFileSync(p,'utf8');
 const digest=(s:string)=>createHash('sha256').update(s).digest('hex');
@@ -22,7 +22,7 @@ function verify(root:string,c:Link){
   const repo=realpathSync(c.repo);
   assert(repo===c.repo&&git(repo,'rev-parse','--show-toplevel')===repo,'Not repository root');
   assert(root!==repo&&!repo.startsWith(root+sep)&&!root.startsWith(repo+sep),'Use separate directories');
-  assert(Object.hasOwn(profiles,c.profile)&&/^[\w.-]+$/.test(c.branch)&&!c.branch.startsWith('-'),'Invalid profile or branch');
+  assert(Object.hasOwn(profiles,c.profile)&&/^[\w./-]+$/.test(c.branch)&&!c.branch.startsWith('-'),'Invalid profile or branch');
   const origin=git(repo,'remote','get-url','origin').replace(/^git@github.com:/,'https://github.com/').replace(/\.git$/,'');
   assert(/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+$/.test(origin)&&origin==='https://github.com/'+c.origin,'Wrong GitHub repository');
   return git(repo,'rev-parse','--verify','refs/heads/'+c.branch+'^{commit}');
@@ -33,7 +33,9 @@ export function link(root:string,path:string,origin:string,profile:string,branch
   writeFileSync(join(root,'codebase.local.json'),JSON.stringify(config,null,2),{flag:'wx',mode:0o600});
 }
 export function prepare(root:string,file:string){
-  const config:Link=JSON.parse(get(join(root,'codebase.local.json')));
+  const settings=join(root,'codebase.local.json');
+  assert(existsSync(settings),'Run delivery link first');
+  const config:Link=JSON.parse(get(settings));
   const base=verify(root,config);
   const key=basename(file,'.md');
   assert(/^[A-Z][A-Z0-9]*-\d+$/.test(key)&&file.endsWith('.md'),'Use a ticket file such as APP-1.md');
@@ -89,8 +91,10 @@ export function run(root:string,file:string,revision:string,job:Job=execute){
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
   const [action,a,b,c,d]=process.argv.slice(2);
   const root=realpathSync('.');
-  if(action==='link')link(root,a,b,c,d);
-  else if(action==='preview')console.log(JSON.stringify(prepare(root,a),null,2));
-  else if(action==='run'&&b==='--approve')run(root,a,c);
-  else throw Error('See SDLC.md for link, preview and run');
+  try{
+    if(action==='link'&&a&&b&&c)link(root,a,b,c,d);
+    else if(action==='preview'&&a)console.log(JSON.stringify(prepare(root,a),null,2));
+    else if(action==='run'&&a&&b==='--approve'&&c)run(root,a,c);
+    else throw Error('Usage: delivery link <repo> <owner/name> <profile> [branch] | preview <ticket> | run <ticket> --approve <revision>. See SDLC.md');
+  }catch(e){console.error(e instanceof Error?e.message:'Failed');process.exitCode=1}
 }

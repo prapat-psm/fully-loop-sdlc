@@ -41,3 +41,23 @@ for(const scenario of ['review','wrong repo','failed tests','stale task','empty 
   assert.equal(git('status','--porcelain'),'');
  });
 }
+
+test('reports modified and Thai file names exactly, on a branch with a slash',t=>{
+  const temp=()=>realpathSync(mkdtempSync(join(tmpdir(),'loop-')));
+  const root=temp(),repo=temp();
+  t.after(()=>{for(const p of [root,repo])rmSync(p,{recursive:true,force:true})});
+  const git=(...args:string[])=>execFileSync('git',args,{cwd:repo,encoding:'utf8'});
+  git('init','-qb','release/1.0');
+  git('remote','add','origin','https://github.com/sample/app.git');
+  writeFileSync(join(repo,'app.ts'),'old');
+  git('add','-A');
+  git('-c','user.name=Test','-c','user.email=test@example.invalid','commit','-qm','start');
+  link(root,repo,'sample/app','node','release/1.0');
+  const file=join(root,'APP-1.md');
+  writeFileSync(file,'change');
+  const report=run(root,file,prepare(root,file).revision,(cwd,args)=>{
+    if(args[0]==='codex'){writeFileSync(join(cwd,'app.ts'),'new');writeFileSync(join(cwd,'ทดสอบ.ts'),'')}
+    return 0;
+  });
+  assert.deepEqual(report.files,[' M app.ts','?? ทดสอบ.ts']);
+});
