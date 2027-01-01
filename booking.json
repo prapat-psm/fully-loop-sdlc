@@ -1,0 +1,15 @@
+{
+ "start":"request",
+ "nodes":{
+   "request":["ส่งคำขอจอง",{"submit":"check"}],
+   "check":["ตรวจช่วงเวลา",{"busy":"rejected","free":"save"}],
+   "save":["บันทึกแบบ atomic",{"committed":"confirmed","conflict":"rejected"}],
+   "confirmed":["จองสำเร็จ",{}],
+   "rejected":["ปฏิเสธการจอง",{}]
+ },
+ "cases":{
+   "success":[["submit","free","committed"],"confirmed"],
+   "fail-busy":[["submit","busy"],"rejected"],
+   "fail-race":[["submit","free","conflict"],"rejected"]
+ }
+}

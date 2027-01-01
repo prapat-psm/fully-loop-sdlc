@@ -1,0 +1,11 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {read,render,sprint,type Flow} from './workflow.ts';
+const data=():Flow=>JSON.parse(read('booking.json'));
+test('diagram',()=>assert.equal(render(data()),read('booking.md')));
+test('cycle',()=>{const f=data();f.nodes.save[1].conflict='request';assert.throws(()=>render(f),/cycle/)});
+test('orphan',()=>{const f=data();f.nodes.extra=['Unused',{}];assert.throws(()=>render(f),/unreachable/)});
+test('race',()=>{const f=data();f.nodes.save[1].conflict='confirmed';assert.throws(()=>render(f),/fail-race/)});
+test('coverage',()=>{const f=data();delete f.cases['fail-race'];assert.throws(()=>render(f),/untested/)});
+test('budgets',()=>{for(const n of [3,8,11])assert.equal(sprint(n),n+'/'+n+' SP')});
+test('missing test',()=>assert.throws(()=>sprint(8,true),/US-02/));
