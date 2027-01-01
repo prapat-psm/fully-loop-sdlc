@@ -41,8 +41,9 @@ npm run setup -- ../shop-app
 1. แก้ `brief.md` ให้ครบ: เป้าหมาย ผู้ใช้ ขอบเขต FR-001, NFR-001 และเงื่อนไขที่ตรวจได้ ไม่เกิน 21 SP ต่อ Sprint ห้ามใส่รหัสลับ ข้อมูลส่วนตัว หรือ token
 2. รัน `npm run status` ถ้ามี `planning/` อยู่แล้วให้อ่านก่อน ห้ามเขียนทับ
 3. รัน `npm run plan` คำสั่งนี้ส่ง brief ให้ Codex และใช้โควตา ใช้โปรไฟล์ที่ไม่มีสิทธิ์เขียน Jira สำหรับ Claude Code ให้เปิดโฟลเดอร์นี้แล้วสั่งให้ทำตาม `CLAUDE.md` แทน (ยังไม่ผ่านการทดลองสด)
-4. คนตรวจ `planning/preview.md` เทียบกับ brief แล้วเขียน story ที่อนุมัติเป็น `tickets/KEY-N.md`
-5. ส่งมอบโค้ดด้วย `npm run delivery` ตามขั้นตอนใน [SDLC.md](SDLC.md)
+4. คนตรวจ `planning/preview.md` เทียบกับ brief แล้วคัดลอก Epic ที่อนุมัติเป็น `tickets/EP-001.md` หรือ Story เป็น `tickets/EP-001/ST-001.md`
+5. สั่ง AI ว่า "ทำ EP-001" แล้วอนุมัติทีละขั้นตาม [WORKFLOW.md](WORKFLOW.md)
+6. ส่งมอบโค้ดของ Task ด้วย `npm run delivery` ตามขั้นตอนใน [SDLC.md](SDLC.md)
 
 ชุดนี้ไม่มีตัวส่งงานเข้า Jira
 

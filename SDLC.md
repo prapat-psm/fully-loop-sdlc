@@ -23,7 +23,7 @@ npm run delivery -- run tickets/DEMO-1.md --approve REVISION_FROM_PREVIEW
 - อ่าน result.json และ review.md ข้าง code/ โดยดู SHA ต้นทาง ชื่อ branch รายการไฟล์ รหัสจบ และเวลา ตรวจ git status และ git diff ใน code/ รวมถึงเปิดไฟล์ใหม่เอง ผลลัพธ์ REVIEW ต้องให้คนตรวจ FAILED ให้แก้สาเหตุ NO_CHANGE ให้ตรวจว่าทำไปแล้วหรือไม่ เก็บเฉพาะผลสรุป ไม่มี log ดิบหรือการ sync Jira
 - ถ้าจะเก็บงาน ให้เลือก stage และ commit ใน worktree หลัง review เท่านั้น ระวังอย่าย้ายโฟลเดอร์ SDLC ที่มี worktree ค้างอยู่ เมื่อจัดเก็บงานเรียบร้อยแล้วจึงใช้ git worktree remove กับ path ที่สะอาด
 - สำหรับ Fully Loop ให้ใช้สำเนา SDLC แยกที่ลิงก์กับ repo Core จริงด้วย profile loop (npm ci, typecheck, test) ต้องมี GitHub origin ก่อน ส่วน profile node ใช้ node --test
-- Planning และ Delivery เป็นคนละขั้น นำ Story ที่ตรวจแล้วจาก planning/preview.md มาเขียนเป็น tickets/KEY-N.md โดยเจ้าของอนุมัติเอง ไม่รับคำสั่ง shell จากการ์ด
+- Planning และ Delivery เป็นคนละขั้น นำ Story ที่ตรวจแล้วจาก planning/preview.md มาเขียนเป็น ticket โดยเจ้าของอนุมัติเอง แล้วแบ่งงานตาม WORKFLOW.md ไม่รับคำสั่ง shell จากการ์ด
 
 ## ใครทำอะไร และเมื่อไรจึงจบ
 |บทบาท|สิ่งที่ทำ|หลักฐานก่อนส่งต่อ|
