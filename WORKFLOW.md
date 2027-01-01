@@ -55,7 +55,7 @@ npm run work -- handoff BUG-001                    # สรุปส่งต่
 
 - เริ่มจาก `work/EP-001/ticket.md`, `work/TK-001/ticket.md` หรือ `work/BUG-001/ticket.md` ส่วน Story ต้องอยู่ใต้ Epic
 - ถ้ามี key จาก Jira ให้เขียนไว้ใน ticket เช่น `Jira: APP-12`
-- commit `work/` และ `wiki/` เพื่อเก็บประวัติ ห้ามใส่ความลับ ถ้า `status.md` หรือ `wiki/` ชนกันตอน merge ให้รัน `status` เพื่อสร้างใหม่
+- commit `work/` และ `wiki/` ใน repo SDLC นี้ทุกครั้งที่ commit โค้ดแอป เพื่อให้เอกสารตรงกับโค้ด ห้ามใส่ความลับ ถ้า `status.md` หรือ `wiki/` ชนกันตอน merge ให้รัน `status` เพื่อสร้างใหม่
 - ถ้าเคยใช้ v0.1.0 ให้ย้าย `tickets/KEY.md` เป็น `work/KEY/ticket.md` และ `analysis.md` เป็น `spec.md` แล้วอนุมัติใหม่
 - แก้ไฟล์หลังอนุมัติ การอนุมัติตั้งแต่ขั้นนั้นจะใช้ไม่ได้และต้องอนุมัติใหม่
 - อนุมัติแผนซ้ำจะสร้างเฉพาะ ticket ลูกที่ยังไม่มี ไม่แก้ใบเดิม ให้ตรวจใบเดิมเอง
