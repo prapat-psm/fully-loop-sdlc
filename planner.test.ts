@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {cpSync,existsSync,mkdirSync,mkdtempSync,rmSync,writeFileSync} from 'node:fs';
+import {cpSync,existsSync,mkdirSync,mkdtempSync,readdirSync,rmSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {spawnSync} from 'node:child_process';
@@ -67,4 +67,46 @@ test('blocks plans exceeding sprint limit',t=>{
     writeFileSync(join(w,'planning','estimates.json'),'[{"EP-001/ST-001":22}]');
   }),/exceeds 21/);
   assert(!existsSync(join(root,'planning')));
+});
+
+test('requires FR or NFR IDs before using Codex quota',t=>{
+  const root=fixture(t);
+  writeFileSync(join(root,'brief.md'),'ทำเว็บจองห้อง');
+  assert.throws(()=>plan(root,()=>assert.fail('unexpected runner')),/No FR or NFR/);
+});
+test('explains missing skills before using Codex quota',t=>{
+  const root=fixture(t);
+  rmSync(join(root,'.agents'),{recursive:true});
+  assert.throws(()=>plan(root,()=>assert.fail('unexpected runner')),/Missing \.agents\/skills\/agile-orchestrator/);
+});
+for(const [name,file,value,reason] of [
+  ['zero points','estimates.json','[{"EP-001/ST-001":0}]','Invalid estimate'],
+  ['a scheduled story without points','sprint.md','EP-001/ST-001 EP-001/ST-002','Unestimated issue EP-001/ST-002'],
+  ['a partial issue ID match','sprint.md','EP-001/ST-0011','Invalid or repeated issue EP-001/ST-001']
+]){
+  test('rejects '+name,t=>{
+    const root=fixture(t);
+    assert.throws(()=>plan(root,cwd=>{
+      fakeCodex(cwd);
+      writeFileSync(join(cwd,'planning',file),value);
+    }),new RegExp(reason));
+  });
+}
+test('accepts subtasks listed under an estimated story',t=>{
+  const root=fixture(t);
+  plan(root,cwd=>{
+    fakeCodex(cwd);
+    writeFileSync(join(cwd,'planning/sprint.md'),'EP-001/ST-001 → EP-001/ST-001/TK-001');
+  });
+  assert(existsSync(join(root,'planning')));
+});
+test('keeps a rejected plan for inspection',t=>{
+  const root=fixture(t);
+  assert.throws(()=>plan(root,cwd=>{
+    fakeCodex(cwd);
+    writeFileSync(join(cwd,'planning/review.md'),'FAIL\nเหตุผล');
+  }),/Review blocked: review[\s\S]*planning-failed/);
+  assert(!existsSync(join(root,'planning')));
+  const [id]=readdirSync(join(root,'planning-failed'));
+  assert.equal(read(join(root,'planning-failed',id,'review.md')),'FAIL\nเหตุผล');
 });
