@@ -76,5 +76,13 @@ test('a missing command is reported when choosing and before planning',t=>{
 test('agent entry files point to the single AGENTS.md',()=>{
   for(const file of ['CLAUDE.md','GEMINI.md'])assert.equal(readFileSync(file,'utf8').trim(),'@AGENTS.md');
   const guide=readFileSync('AGENTS.md','utf8');
-  for(const skill of readdirSync('.agents/skills'))assert(guide.includes('.agents/skills/'+skill+'/SKILL.md'),skill);
+  const skills=readdirSync('.agents/skills');
+  for(const skill of skills)assert(guide.includes('.agents/skills/'+skill+'/SKILL.md'),skill);
+  // Claude Code only reads .claude/skills. Links keep one real copy.
+  assert.deepEqual(readdirSync('.claude/skills'),skills);
+  for(const skill of skills){
+    const text=readFileSync(join('.claude/skills',skill,'SKILL.md'),'utf8');
+    assert.equal(text,readFileSync(join('.agents/skills',skill,'SKILL.md'),'utf8'));
+    assert(text.startsWith('---\nname: '+skill+'\ndescription: '),skill);
+  }
 });

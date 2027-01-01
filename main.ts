@@ -27,13 +27,16 @@ function main(){
   if(mode==='doctor'){
     const git=spawnSync('git',['rev-parse','--show-toplevel'],{stdio:'ignore'}).status===0;
     console.log('git',git?'OK':'unavailable');if(!git)process.exitCode=1;
-    for(const [name,ok] of [['node',Number(process.versions.node.split('.')[0])>=24],['skills',existsSync('.agents/skills/agile-orchestrator/route.md')&&existsSync('.agents/skills/flow-generator/SKILL.md')]] as const){
-      console.log(name,ok?'OK':name==='node'?'needs version 24 or later':'missing in .agents/skills');if(!ok)process.exitCode=1;
+    for(const [name,ok] of [['node',Number(process.versions.node.split('.')[0])>=24],['skills',existsSync('.agents/skills/agile-orchestrator/route.md')&&existsSync('.agents/skills/flow-generator/SKILL.md')&&existsSync('.claude/skills/epic-writer/SKILL.md')]] as const){
+      console.log(name,ok?'OK':name==='node'?'needs version 24 or later':'missing in .agents/skills or .claude/skills');if(!ok)process.exitCode=1;
     }
     try{
       const agent=choose(process.cwd()),ok=health(agent);
       console.log(agent.name,ok?'OK':'not installed or not signed in');if(!ok)process.exitCode=1;
-    }catch(e){console.log((e as Error).message);process.exitCode=1}
+    }catch(e){
+      // Skills run in the AI that is already open. Only plan and delivery start one.
+      console.log('ใช้ skill ใน AI ที่เปิดอยู่ได้เลย · ถ้าจะให้โปรแกรมเปิด AI: '+(e as Error).message);
+    }
     return;
   }
   if(mode==='flow')return flow(action,input,out);

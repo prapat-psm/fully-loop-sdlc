@@ -3,6 +3,8 @@
 
 |เมื่อ|อ่าน|เริ่มด้วย|
 |---|---|---|
+|สร้าง Epic จากคำขอหนึ่งประโยค แล้วแตกเป็น Story|`.agents/skills/epic-writer/SKILL.md`|`npm run work -- status`|
+|ทำ Story ให้พร้อม แล้วแตกเป็น Task|`.agents/skills/story-writer/SKILL.md`|`npm run work -- next KEY`|
 |วางแผนใหม่จาก `brief.md`|`.agents/skills/agile-orchestrator/SKILL.md` และ `route.md`|`npm run status`|
 |เริ่มหรือทำต่อ Epic, Story, Task หรือ Bug|`.agents/skills/ai-workflow/SKILL.md`|`npm run work -- next KEY`|
 |สร้างหรือแก้ flowchart|`.agents/skills/flow-generator/SKILL.md`|`npm run flow`|
