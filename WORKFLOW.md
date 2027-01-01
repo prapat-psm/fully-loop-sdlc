@@ -48,7 +48,7 @@ SDLC หนึ่งชุดผูกกับแอปหนึ่งตัว
 |จังหวะ|คำสั่ง|repo SDLC|repo แอป|
 |---|---|---|---|
 |1. วางแผน|`next`, `approve ... plan`|commit เอกสาร|AI อ่านอย่างเดียว|
-|2. เขียนโค้ด|`build` หรือ `start` + `done`|commit สถานะ|แตก worktree บน `sdlc/TK-001`, test และ commit ทีละ SUB|
+|2. เขียนโค้ด|`start` + `done` (AI ที่เปิดอยู่) หรือ `build` (เปิด AI อีกตัว)|commit สถานะ|แตก worktree บน `sdlc/TK-001`, test และ commit ทีละ SUB|
 |3. ตรวจรับ|`review`, `approve ... review`|commit หลักฐานและเลข commit ของโค้ด|รัน test และ build ทั้งหมด|
 |4. ส่ง|คุณ `git push` เอง|push|push แล้วเปิด PR|
 
@@ -62,10 +62,11 @@ SDLC หนึ่งชุดผูกกับแอปหนึ่งตัว
 ## คำสั่ง
 ```bash
 npm run work -- status                             # ทุกงานอยู่ขั้นไหน และอัปเดต status.md กับ wiki/
+npm run work -- new EP-001/ST "ชื่องาน"             # เปิดงานด้วยเลขถัดไป ใช้ EP, EP-001/ST, TK หรือ BUG
 npm run work -- next BUG-001                       # ขั้นต่อไปและสิ่งที่ยังขาด
 npm run work -- approve BUG-001 plan REV           # คุณรันเองใน Terminal
-npm run work -- build BUG-001                      # ให้ AI ที่เลือกไว้เขียนโค้ดจนครบทุก SUB
-npm run work -- start BUG-001                      # หรือแตก worktree ให้ AI ที่คุยอยู่ทำเอง
+npm run work -- start BUG-001                      # แตก worktree ให้ AI ที่เปิดอยู่เขียนโค้ด
+npm run work -- build BUG-001                      # หรือเปิด AI อีกตัวให้เขียนจนครบทุก SUB
 npm run work -- done BUG-001 SUB-01 "test 5/5"     # งานย่อยเสร็จพร้อมหลักฐาน และ commit
 npm run work -- commit BUG-001 "สิ่งที่แก้"           # commit การแก้ไขหลังทุก SUB เสร็จ
 npm run work -- bug EP-001/ST-001/TK-001 "อาการ"    # เปิดบั๊กใต้ Story เดิม

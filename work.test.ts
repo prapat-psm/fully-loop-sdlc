@@ -4,7 +4,7 @@ import {existsSync,mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from
 import {dirname,join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {spawnSync} from 'node:child_process';
-import {approve,bug,done,handoff,inspect,list,next,note,parsePlan,refresh,startReview} from './work.ts';
+import {approve,bug,create,done,handoff,inspect,list,next,note,parsePlan,refresh,startReview} from './work.ts';
 
 function fixture(t:{after:(fn:()=>void)=>void}){
   const root=mkdtempSync(join(tmpdir(),'work-'));
@@ -124,4 +124,15 @@ test('a re-approved plan must be built again',async t=>{
   write('work/TK-001/plan.md',plan+'\n');
   approve(root,'TK-001','plan',inspect(root,'TK-001').approve!.revision);
   await assert.rejects(()=>startReview(root,'TK-001'),/SUB-01/);
+});
+test('opens the next number of each type and rejects a missing or wrong parent',t=>{
+  const {root}=fixture(t);
+  assert.equal(create(root,'EP','จองห้อง'),'EP-001');
+  assert.equal(create(root,'EP','รายงาน'),'EP-002');
+  assert.equal(create(root,'EP-001/ST','ดูเวลาว่าง'),'EP-001/ST-001');
+  assert.equal(create(root,'EP-001/ST-001/TK','ตาราง'),'EP-001/ST-001/TK-001');
+  assert.equal(create(root,'TK','แก้ Header'),'TK-001');
+  assert.match(readFileSync(join(root,'work/EP-002/ticket.md'),'utf8'),/^# EP-002 รายงาน\n/);
+  for(const place of ['ST','EP-009/ST','EP-001/EP','../EP','X'])assert.throws(()=>create(root,place,'x'),place);
+  assert.throws(()=>create(root,'EP',' '),/ชื่องาน/);
 });

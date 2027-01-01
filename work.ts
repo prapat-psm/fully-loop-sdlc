@@ -312,6 +312,16 @@ export function note(root:string,key:string,text:string){
   assert(text.trim(),'ใส่ข้อความ');
   record(root,key,load(root,key).saved,text);
 }
+// "EP", "EP-001/ST" or "TK": opens the next free number of that type. The owner's words go into the ticket unchanged.
+export function create(root:string,place:string,title:string){
+  const [,parent='',type]=place.match(/^(?:(.+)\/)?(EP|ST|TK|BUG)$/)??[];
+  assert(type&&title.trim(),'ใช้ new EP "ชื่องาน", new EP-001/ST "ชื่องาน" หรือ new TK "ชื่องาน"');
+  const id=nextId(list(root),type as Type,parent);
+  assert(keyPattern.test(id),'เปิด '+type+' ใต้ '+parent+' ไม่ได้');
+  mkdirSync(workPath(root,id),{recursive:true});
+  writeFileSync(ticketPath(root,id),'# '+id+' '+title.replace(/\s+/g,' ').trim()+'\n\n## Description\n'+title.trim()+'\n',{flag:'wx'});
+  return id;
+}
 // A bug found on the way gets its own folder beside the work that revealed it and keeps the parent open.
 export function bug(root:string,key:string,title:string){
   const {saved}=load(root,key);
@@ -448,7 +458,7 @@ function show(r:Report){
   for(const problem of r.problems)console.log('- '+problem);
   if(r.approve)return console.log('ให้คนอ่าน '+reading(r)+(r.approve.gate==='review'&&r.key.match(/(TK|BUG)-\d+$/)?' และ diff ของโค้ด':'')+' แล้วรันเองใน Terminal:\nnpm run work -- approve '+r.key+' '+r.approve.gate+' '+r.approve.revision);
   if(r.state==='BUILD'&&!r.open!.length)return console.log('งานย่อยครบแล้ว: npm run work -- review '+r.key);
-  if(r.state==='BUILD')return console.log('งานย่อยที่เหลือ: '+r.open!.join(', ')+'\nให้ AI ที่เลือกไว้ทำต่อจนครบ: npm run work -- build '+r.key+'\nหรือ AI ที่คุยอยู่ทำเอง: npm run work -- start '+r.key+' แล้วแก้โค้ดใน delivery/'+r.key+'/code และจบแต่ละข้อด้วย npm run work -- done '+r.key+' '+r.open![0]+' หลักฐาน');
+  if(r.state==='BUILD')return console.log('งานย่อยที่เหลือ: '+r.open!.join(', ')+'\nAI ที่เปิดอยู่ทำเอง: npm run work -- start '+r.key+' แล้วแก้โค้ดใน delivery/'+r.key+'/code และจบแต่ละข้อด้วย npm run work -- done '+r.key+' '+r.open![0]+' หลักฐาน\nหรือเปิด AI อีกตัวให้ทำจนครบ: npm run work -- build '+r.key);
   if(r.state==='DONE'&&r.code)return console.log('push เอง: git -C '+r.code+' push -u origin HEAD แล้ว push repo SDLC นี้');
   if(r.children)return console.log('งานลูกที่ยังไม่จบ:\n'+r.children.map(x=>'- '+x).join('\n'));
   if(r.file)console.log('แก้ไฟล์ '+r.file+' ตาม .agents/skills/ai-workflow/SKILL.md');
@@ -460,6 +470,7 @@ if(import.meta.main){
     const text=rest.join(' ');
     let saved='';
     if(action==='next')show(next(root,key));
+    else if(action==='new'){const id=create(root,key,text);console.log('สร้าง work/'+id+'/ticket.md\nต่อไป: npm run work -- next '+id)}
     else if(action==='start'){const code=await start(root,key);console.log('แก้โค้ดใน '+folder(root,key)+' บน '+code.branch);saved='เริ่มเขียนโค้ด'}
     else if(action==='build'){await build(root,key);show(inspect(root,key))}
     else if(action==='commit'){fix(root,key,text);saved=text}
@@ -476,7 +487,7 @@ if(import.meta.main){
     }else if(action==='status'||action==='wiki')for(const k of list(root)){
       const {report,progress}=summary(root,k);
       console.log(k+' · '+report.state+(progress?' · '+progress:'')+(report.state==='ERROR'?' · '+report.problems.join():''));
-    }else throw Error('ใช้ next KEY, approve KEY GATE REVISION, build KEY, start KEY, done KEY SUB หลักฐาน, commit KEY สิ่งที่แก้, review KEY, bug KEY อาการ, note KEY ข้อความ, handoff KEY, status หรือ wiki');
+    }else throw Error('ใช้ new TYPE ชื่องาน, next KEY, approve KEY GATE REVISION, build KEY, start KEY, done KEY SUB หลักฐาน, commit KEY สิ่งที่แก้, review KEY, bug KEY อาการ, note KEY ข้อความ, handoff KEY, status หรือ wiki');
     if(!saved)refresh(root);
     else try{sync(root,key,saved)}
     catch(e){throw Error('บันทึกงานแล้ว แต่ยังไม่ได้ commit repo SDLC: '+(e as Error).message)}
