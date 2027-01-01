@@ -2,13 +2,43 @@
 import assert from 'node:assert/strict';
 import {lstatSync} from 'node:fs';
 import {join} from 'node:path';
-import {checkCapacity} from './policy.ts';
+import {ceiling,checkCapacity} from './policy.ts';
 import {read,render} from './workflow.ts';
 
 const names=[...['brief','discovery','prd','scope','epics','stories','tests','tasks','sprint','risks','review','flow-review','verification','state','preview','flow'].map(x=>x+'.md'),'estimates.json','flow.json'];
 export const requirements=(text:string)=>new Set(text.match(/\bN?FR-\d+\b/g));
 // Subtasks resolve to their parent, which carries the points.
 const mainIssues=(text:string)=>new Set(text.match(/(?<![\w\/-])(EP-\d{3,}\/(ST|TK|BUG)|(TK|BUG))-\d{3,}(?!\d)/g));
+// "13 SP ต่อ Sprint", "13 SP/Sprint" "Sprint ละ 13 SP" or "งบ Sprint 13 SP" in the brief can only lower the ceiling.
+export const budget=(brief:string)=>Math.min(ceiling,...[...brief.matchAll(/(\d+)\s*SP\s*(?:ต่อ|\/|per)\s*Sprint|Sprint\s*(?:ละ)?\s*(?:ไม่เกิน)?\s*(\d+)\s*SP/gi)].map(x=>Number(x[1]??x[2])));
+const story=/EP-\d{3,}\/ST-\d{3,}(?!\d)/;
+const acs=(text:string)=>text.match(/\bAC-\d+\b/g)??[];
+
+// Follow each scheduled Story to its points, tests and dependencies.
+function trace(stories:string,tests:string,estimates:Record<string,number>[]){
+  const sections=new Map(stories.split(/^(?=#{1,6} )/m).flatMap(x=>{
+    const id=x.split('\n')[0].match(story)?.[0];
+    return id?[[id,x] as const]:[];
+  }));
+  // "EP-001/ST-001 AC-01, AC-02" counts for both AC, up to the next Story on the same line.
+  const tested=new Set(tests.split('\n').flatMap(line=>line.split(/(?=EP-\d{3,}\/ST-\d{3,})/).flatMap(part=>{
+    const id=part.match(story);
+    return id?.index===0?acs(part).map(ac=>id[0]+' '+ac):[];
+  })));
+  const sprintOf=(id:string)=>estimates.findIndex(x=>Object.hasOwn(x,id));
+  for(const [index,group] of estimates.entries())for(const [id,points] of Object.entries(group)){
+    if(!story.test(id))continue;
+    const text=sections.get(id);
+    assert(text,'ไม่มีหัวข้อ '+id+' ใน stories.md');
+    const found=new Set(acs(text));
+    assert(found.size,id+' ไม่มี AC ใน stories.md');
+    for(const ac of found)assert(tested.has(id+' '+ac),'ไม่มี Test ของ '+id+' '+ac+' ใน tests.md');
+    const written=text.match(/^\W*แต้ม\W*(\d+)/m)?.[1];
+    assert(!written||Number(written)===points,id+' มีแต้มใน stories.md '+written+' แต่ใน estimates.json '+points);
+    for(const need of text.match(/^\W*ขึ้นกับ.*$/m)?.[0].match(new RegExp(story,'g'))??[])
+      assert(sprintOf(need)>=0&&sprintOf(need)<=index,id+' ขึ้นกับ '+need+' ซึ่งไม่ได้อยู่ใน Sprint ก่อนหน้าหรือ Sprint เดียวกัน');
+  }
+}
 
 export function validate(path:string, brief:string) {
   const files=new Map<string,string>();
@@ -39,7 +69,8 @@ export function validate(path:string, brief:string) {
       scheduled.add(id);
     }
     assert(Object.values(group).every(x=>Number(x)>0),'Invalid estimate: main issues need more than 0 SP');
-    checkCapacity(Object.values(group));
+    const total=checkCapacity(Object.values(group));
+    assert(total<=budget(brief),'Sprint มี '+total+' SP เกินงบ '+budget(brief)+' SP ใน brief.md');
   }
   for(const id of listed)assert(scheduled.has(id),'Unestimated issue '+id+' in sprint.md');
   const ids=requirements(brief);
@@ -48,6 +79,7 @@ export function validate(path:string, brief:string) {
     const covered=requirements(output(name+'.md'));
     for(const id of ids)assert(covered.has(id),'Missing '+id+' in '+name);
   }
+  trace(files.get('stories.md')!,files.get('tests.md')!,estimates);
   assert(output('flow.md')===render(JSON.parse(output('flow.json'))),'Stale flow');
   return files;
 }

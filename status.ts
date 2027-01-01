@@ -13,7 +13,7 @@ export function status(root:string) {
     if (!brief.trim()) return 'EMPTY_BRIEF · เพิ่มรายละเอียดงานใน brief.md';
     const dir=join(root,'planning');
     const info=metadata(dir);
-    if (!info) return 'NO_PLAN · รัน npm run plan เมื่อพร้อมใช้โควตา AI';
+    if (!info) return 'NO_PLAN · รัน npm run plan หรือสั่ง AI ที่เปิดอยู่ว่า วางแผนตาม AGENTS.md';
     if (!info.isDirectory()) return 'INCOMPLETE · ตรวจโฟลเดอร์ planning/';
     const snapshot=read(join(dir,'brief.md'));
     if (!snapshot?.trim()) return 'INCOMPLETE · ตรวจ planning/brief.md';
@@ -27,7 +27,7 @@ export function status(root:string) {
     return 'READY_FOR_REVIEW · ให้เจ้าของตรวจ planning/preview.md ก่อนอนุมัติ';
   } catch {
     // Never forward raw parser errors that might contain private brief content.
-    return 'INCOMPLETE · ตรวจสิทธิ์ ไฟล์ที่ขาด และผลตรวจ Flow, FR, SP ใน planning/';
+    return 'INCOMPLETE · ดูสาเหตุด้วย node validate.ts planning brief.md';
   }
 }
 if(import.meta.main) console.log(status(process.cwd()));

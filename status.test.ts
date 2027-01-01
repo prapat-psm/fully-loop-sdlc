@@ -37,6 +37,8 @@ test('read-only CLI validates plan contents before offering human review',t=>{
   put('brief.md','FR-1');
   for (const name of ['brief','discovery','prd','scope','epics','stories','tests','tasks','state','risks','preview'])put('planning/'+name+'.md','FR-1');
   for (const name of ['review','flow-review','verification'])put('planning/'+name+'.md','PASS');
+  put('planning/stories.md','## EP-001/ST-001\nFR-1\nAC-01');
+  put('planning/tests.md','|TC-001|EP-001/ST-001 AC-01|FR-1|');
   put('planning/sprint.md','EP-001/ST-001');
   put('planning/estimates.json','[{"EP-001/ST-001":21}]');
   const flow:Flow={start:'choose',nodes:{choose:['เลือก',{yes:'ok',no:'reject'}],ok:['ตกลง',{}],reject:['ไม่ตกลง',{}]},cases:{success:[['yes'],'ok'],fail:[['no'],'reject']}};

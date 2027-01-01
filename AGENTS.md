@@ -14,4 +14,10 @@
 - อนุมัติงานแทนเจ้าของงาน หรือแก้ `state.json`
 
 ## วางแผนโดยไม่ผ่าน `npm run plan`
-ใช้รูปแบบผลลัพธ์จาก prompt ใน `planner.ts` และตรวจด้วย `npm run status` เมื่อเสร็จ ตัวอย่าง booking และ demo ใช้สำหรับทดสอบเท่านั้น
+ใช้เมื่อเจ้าของงานสั่ง AI ที่เปิดอยู่ว่า "วางแผนตาม AGENTS.md" ห้ามเปิด AI ซ้อนด้วย `npm run plan`
+
+1. คัดลอก `brief.md` ไปที่ `planning/brief.md` โดยไม่แก้เนื้อหา
+2. ทำตาม skill `agile-orchestrator` ซึ่งมีรูปแบบของทุกไฟล์
+3. รัน `node validate.ts planning brief.md` จนได้ `Plan PASS` แล้วรัน `npm run status` ต้องได้ `READY_FOR_REVIEW`
+
+ห้ามเปิด `booking.json` และ `demo.json` ใช้สำหรับทดสอบเท่านั้น
