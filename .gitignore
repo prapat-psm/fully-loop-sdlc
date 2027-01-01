@@ -1,0 +1,11 @@
+node_modules/
+runs/
+# ข้อมูลเฉพาะโปรเจกต์และเฉพาะเครื่อง เก็บสำรองแยกต่างหาก
+brief.md
+planning/
+planning-failed/
+handoff/
+delivery/
+codebase.local.json
+.env*
+.DS_Store

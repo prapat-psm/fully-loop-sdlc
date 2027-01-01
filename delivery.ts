@@ -5,7 +5,10 @@ import {pathToFileURL} from 'node:url';
 import {createHash,randomUUID} from 'node:crypto';
 import assert from 'node:assert/strict';
 
-const profiles:Record<string,string[][]>={
+export const profiles:Record<string,string[][]>={
+  // vitest run exits after one pass. A plain "vitest" script would wait in watch mode.
+  next:[['pnpm','install','--frozen-lockfile'],['pnpm','exec','vitest','run'],['pnpm','run','build']],
+  'next-npm':[['npm','ci'],['npm','exec','--no','--','vitest','run'],['npm','run','build']],
   nest:[['pnpm','install','--frozen-lockfile'],['pnpm','run','build'],['pnpm','run','test','--runInBand'],['pnpm','run','test:e2e','--runInBand']],
   loop:[['npm','ci'],['npm','run','typecheck'],['npm','test']],
   node:[['node','--test']]
