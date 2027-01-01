@@ -17,6 +17,8 @@ export const names=Object.keys(builtin);
 export interface Agent {name:string;command:string[]}
 type Ready=(bin:string,args:string[])=>boolean;
 const ready:Ready=(bin,args)=>spawnSync(bin,args,{stdio:'ignore',timeout:30000}).status===0;
+// Only tells whether the command exists. Any exit code will do.
+export const installed=(bin:string)=>(spawnSync(bin,['--version'],{stdio:'ignore',timeout:30000}).error as NodeJS.ErrnoException|undefined)?.code!=='ENOENT';
 const settings=(root:string)=>join(root,'agent.local.json');
 const usage='เลือก AI ด้วย npm run agent -- use '+names.join('|')+' หรือ npm run agent -- custom COMMAND ... '+slot;
 
@@ -56,5 +58,6 @@ if(import.meta.main){
     else assert(!action,usage);
     const agent=choose(root);
     console.log('ใช้ '+agent.name+': '+agent.command.join(' '));
+    assert(installed(agent.command[0]),'ไม่พบคำสั่ง '+agent.command[0]+' ในเครื่อง ติดตั้งหรือเพิ่มใน PATH ก่อน');
   }catch(e){console.error(e instanceof Error?e.message:'Failed');process.exitCode=1}
 }

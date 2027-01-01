@@ -42,12 +42,22 @@ test('agent command saves the choice and plan starts that agent',{skip:process.p
   const seen=join(root,'seen');
   const run=(file:string,...args:string[])=>spawnSync(process.execPath,[resolve(file),...args],{cwd:root,encoding:'utf8',env:{...process.env,SEEN:seen,PATH:root+delimiter+process.env.PATH}});
   assert.match(run('agents.ts','custom','my-ai','-p','{prompt}').stdout,/ใช้ my-ai/);
-  for(const path of ['.agents','workflow.ts','policy.ts'])assert.equal(spawnSync('cp',['-R',resolve(path),root]).status,0);
+  for(const path of ['.agents','workflow.ts','policy.ts','validate.ts'])assert.equal(spawnSync('cp',['-R',resolve(path),root]).status,0);
   writeFileSync(join(root,'brief.md'),'FR-001');
   const r=run('main.ts','plan');
   assert.match(r.stderr,/my-ai failed/);
   assert.match(readFileSync(seen,'utf8'),/agile-orchestrator/);
   assert(!existsSync(join(root,'planning')));
+});
+test('a missing command is reported when choosing and before planning',t=>{
+  const root=folder(t);
+  const run=(file:string,...args:string[])=>spawnSync(process.execPath,[resolve(file),...args],{cwd:root,encoding:'utf8'});
+  const r=run('agents.ts','custom','no-such-ai','{prompt}');
+  assert.equal(r.status,1);
+  assert.match(r.stderr,/ไม่พบคำสั่ง no-such-ai/);
+  assert.equal(spawnSync('cp',['-R',resolve('.agents'),root]).status,0);
+  writeFileSync(join(root,'brief.md'),'FR-001');
+  assert.match(run('main.ts','plan').stderr,/ไม่พบคำสั่ง no-such-ai/);
 });
 test('agent entry files point to the single AGENTS.md',()=>{
   for(const file of ['CLAUDE.md','GEMINI.md'])assert.equal(readFileSync(file,'utf8').trim(),'@AGENTS.md');
