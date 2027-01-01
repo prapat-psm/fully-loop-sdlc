@@ -58,7 +58,7 @@ npm run doctor                     # ตรวจเครื่องและ�
 1. แก้ `brief.md` ให้ครบ: เป้าหมาย ผู้ใช้ ขอบเขต FR-001, NFR-001 และเงื่อนไขที่ตรวจได้ ไม่เกิน 21 SP ต่อ Sprint ห้ามใส่รหัสลับ ข้อมูลส่วนตัว หรือ token
 2. รัน `npm run status` ถ้ามี `planning/` อยู่แล้วให้อ่านก่อน ห้ามเขียนทับ
 3. รัน `npm run plan` คำสั่งนี้ส่ง brief ให้ AI ที่เลือกและใช้โควตา ใช้บัญชีที่ไม่มีสิทธิ์เขียน Jira หรือเปิดโฟลเดอร์นี้ใน AI ตัวใดก็ได้แล้วสั่งว่า "วางแผนตาม AGENTS.md"
-4. คนตรวจ `planning/preview.md` เทียบกับ brief แล้วคัดลอก Epic ที่อนุมัติเป็น `tickets/EP-001.md` หรือ Story เป็น `tickets/EP-001/ST-001.md`
+4. คนตรวจ `planning/preview.md` เทียบกับ brief แล้วคัดลอก Epic ที่อนุมัติเป็น `work/EP-001/ticket.md` หรือ Story เป็น `work/EP-001/ST-001/ticket.md`
 5. สั่ง AI ว่า "ทำ EP-001" แล้วอนุมัติทีละขั้นตาม [WORKFLOW.md](WORKFLOW.md)
 6. ส่งมอบโค้ดของ Task ด้วย `npm run delivery` ตามขั้นตอนใน [SDLC.md](SDLC.md)
 
