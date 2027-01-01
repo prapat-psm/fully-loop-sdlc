@@ -10,7 +10,7 @@ import {read} from './workflow.ts';
 function fixture(t:{after:(fn:()=>void)=>void}){
   const root=mkdtempSync(join(tmpdir(),'planner-test-'));
   t.after(()=>rmSync(root,{recursive:true,force:true}));
-  for(const path of ['.agents','workflow.ts','policy.ts','demo.json','booking.json']) cpSync(path,join(root,path),{recursive:true});
+  for(const path of ['.agents','workflow.ts','policy.ts','validate.ts','demo.json','booking.json']) cpSync(path,join(root,path),{recursive:true});
   writeFileSync(join(root,'brief.md'),'FR-11 เจ้าของตรวจใบเสนอราคา');
   return root;
 }
@@ -25,6 +25,8 @@ function fakeAgent(cwd:string){
     start:'submit',nodes:{submit:['ตรวจใบเสนอราคา',{ok:'approved',no:'rejected'}],approved:['ผ่าน',{}],rejected:['ไม่ผ่าน',{}]},
     cases:{success:[['ok'],'approved'],fail:[['no'],'rejected']}
   }));
+  const early=spawnSync(process.execPath,['validate.ts','planning','brief.md'],{cwd,encoding:'utf8'});
+  assert.match(early.stderr,/ไม่ได้สร้างไฟล์ใน planning\/: flow\.md/);
   for(const mode of ['build','check']){
     const proc=spawnSync(process.execPath,['main.ts','flow',mode,'planning/flow.json','planning/flow.md'],{cwd});
     assert.equal(proc.status,0,proc.stderr.toString());
@@ -34,6 +36,15 @@ test('isolates a Thai brief and checks the generated flow',t=>{
   const root=fixture(t);
   plan(root,fakeAgent);
   assert.equal(read(join(root,'planning/preview.md')),'FR-11 ตรวจใบเสนอราคา');
+});
+test('the AI can run the real checker, and a silent AI is named as the cause',t=>{
+  const root=fixture(t);
+  assert.throws(()=>plan(root,()=>{}),/AI ไม่ได้สร้างไฟล์ใน planning\/: discovery\.md, prd\.md/);
+  plan(root,cwd=>{
+    fakeAgent(cwd);
+    const r=spawnSync(process.execPath,['validate.ts','planning','brief.md'],{cwd,encoding:'utf8'});
+    assert.match(r.stdout,/Plan PASS/,r.stderr);
+  });
 });
 test('rejects whitespace before running an agent',t=>{
   const root=fixture(t);

@@ -1,7 +1,7 @@
 // Inspect the selected workspace without invoking an AI agent or contacting Jira.
 import {lstatSync,readFileSync} from 'node:fs';
 import {join} from 'node:path';
-import {validate} from './planner.ts';
+import {validate} from './validate.ts';
 
 const metadata=(path:string)=>lstatSync(path,{throwIfNoEntry:false});
 const read=(path:string)=>metadata(path)?.isFile()?readFileSync(path,'utf8'):undefined;
