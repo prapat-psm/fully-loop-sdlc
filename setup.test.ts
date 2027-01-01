@@ -89,6 +89,7 @@ test('the Next.js checks run vitest once, never in watch mode',t=>{
     setup(root,app);
     const ticket=join(root,'APP-1.md');
     writeFileSync(ticket,'add page');
+    writeFileSync(join(root,'agent.local.json'),'{"name":"codex"}');
     const {checks}=prepare(root,ticket);
     assert.deepEqual(checks.slice(0,2),[install,vitest]);
     assert.deepEqual(checks[2].slice(-2),['run','build']);

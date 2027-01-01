@@ -9,10 +9,12 @@
     "setup": "node setup.ts",
     "start": "node main.ts check",
     "fail": "node main.ts fail",
+    "agent": "node agents.ts",
     "plan": "node main.ts plan",
     "flow": "node main.ts flow",
     "test": "node --test tests.ts *.test.ts",
     "typecheck": "tsc --noEmit",
+    "doctor": "node main.ts doctor",
     "status": "node status.ts",
     "delivery": "node delivery.ts",
     "work": "node work.ts"

@@ -3,6 +3,7 @@ import {existsSync,writeFileSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
 import assert from 'node:assert/strict';
 import {render,read,sprint} from './workflow.ts';
+import {choose,health} from './agents.ts';
 function network(){
   const mac='/Applications/Tailscale.app/Contents/MacOS/Tailscale';
   const r=spawnSync(existsSync(mac)?mac:'tailscale',['status','--json'],{encoding:'utf8',timeout:8000});
@@ -24,13 +25,15 @@ function main(){
   const [mode,action,input,out]=process.argv.slice(2);
   if(mode==='network')return network();
   if(mode==='doctor'){
-    for(const [cmd,...args] of [['git','rev-parse','--show-toplevel'],['codex','login','status']]){
-      const ok=spawnSync(cmd,args,{stdio:'ignore'}).status===0;
-      console.log(cmd,ok?'OK':'unavailable');if(!ok)process.exitCode=1;
-    }
+    const git=spawnSync('git',['rev-parse','--show-toplevel'],{stdio:'ignore'}).status===0;
+    console.log('git',git?'OK':'unavailable');if(!git)process.exitCode=1;
     for(const [name,ok] of [['node',Number(process.versions.node.split('.')[0])>=24],['skills',existsSync('.agents/skills/agile-orchestrator/route.md')&&existsSync('.agents/skills/flow-generator/SKILL.md')]] as const){
       console.log(name,ok?'OK':name==='node'?'needs version 24 or later':'missing in .agents/skills');if(!ok)process.exitCode=1;
     }
+    try{
+      const agent=choose(process.cwd()),ok=health(agent);
+      console.log(agent.name,ok?'OK':'not installed or not signed in');if(!ok)process.exitCode=1;
+    }catch(e){console.log((e as Error).message);process.exitCode=1}
     return;
   }
   if(mode==='flow')return flow(action,input,out);

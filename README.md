@@ -8,7 +8,7 @@ work/
 ```
 
 ## เริ่มโปรเจกต์ใหม่
-ต้องมี Node.js 24 และ Git ส่วน Codex CLI ใช้เฉพาะ `npm run plan` และ `npm run delivery -- run`
+ต้องมี Node.js 24 และ Git และ AI CLI ตัวใดตัวหนึ่ง ดู[เลือก AI](#เลือก-ai)
 
 1. บน GitHub กด **Use this template → Create a new repository** เลือก **Private**
 2. Clone มาวางข้างแอป แล้วรัน
@@ -37,15 +37,32 @@ npm run setup -- ../shop-app
 - งานรันใน git worktree ใหม่ ซึ่งไม่มี `.env.local` ถ้า `next build` ต้องใช้ค่า env ให้ตั้งค่าตัวอย่างที่ไม่ใช่ความลับใน shell ก่อน
 - ไม่มีขั้น lint เพราะสคริปต์ของบางแอปใช้ `--fix` ซึ่งแก้ไฟล์ระหว่างตรวจ
 
+## เลือก AI
+กติกาทั้งหมดอยู่ใน `AGENTS.md` และ `.agents/skills/` เป็น Markdown ธรรมดา AI ที่อ่านไฟล์ได้จึงใช้ชุดเดียวกัน `CLAUDE.md` กับ `GEMINI.md` มีแค่บรรทัดที่ชี้มาที่ `AGENTS.md`
+
+`npm run plan` และ `npm run delivery -- run` เปิด AI CLI ให้เอง ถ้าในเครื่องมีตัวเดียวจะใช้ตัวนั้น ถ้ามีหลายตัวให้เลือกก่อน
+
+```bash
+npm run agent -- use claude        # codex, claude, gemini, copilot
+npm run agent -- custom opencode run --auto {prompt}   # CLI อื่น
+npm run agent                      # ดูตัวที่ใช้อยู่
+npm run doctor                     # ตรวจเครื่องและการติดตั้ง
+```
+
+- 4 ตัวในรายการเปิด sandbox ของตัวเองให้ บน Linux, Claude ต้องมี `bubblewrap` กับ `socat` และ Gemini ต้องมี Docker หรือ Podman
+- CLI ที่ตั้งด้วย `custom` ไม่มีการจำกัดสิทธิ์จาก Fully Loop ให้ตรวจ flag เอง
+- ค่าที่เลือกอยู่ใน `agent.local.json` เฉพาะเครื่อง เปลี่ยน AI หลัง preview ต้องอนุมัติใหม่
+- เพิ่ม AI ในรายการได้ที่ตาราง `builtin` ใน `agents.ts`
+
 ## วางแผนและส่งมอบ
 1. แก้ `brief.md` ให้ครบ: เป้าหมาย ผู้ใช้ ขอบเขต FR-001, NFR-001 และเงื่อนไขที่ตรวจได้ ไม่เกิน 21 SP ต่อ Sprint ห้ามใส่รหัสลับ ข้อมูลส่วนตัว หรือ token
 2. รัน `npm run status` ถ้ามี `planning/` อยู่แล้วให้อ่านก่อน ห้ามเขียนทับ
-3. รัน `npm run plan` คำสั่งนี้ส่ง brief ให้ Codex และใช้โควตา ใช้โปรไฟล์ที่ไม่มีสิทธิ์เขียน Jira สำหรับ Claude Code ให้เปิดโฟลเดอร์นี้แล้วสั่งให้ทำตาม `CLAUDE.md` แทน (ยังไม่ผ่านการทดลองสด)
+3. รัน `npm run plan` คำสั่งนี้ส่ง brief ให้ AI ที่เลือกและใช้โควตา ใช้บัญชีที่ไม่มีสิทธิ์เขียน Jira หรือเปิดโฟลเดอร์นี้ใน AI ตัวใดก็ได้แล้วสั่งว่า "วางแผนตาม AGENTS.md"
 4. คนตรวจ `planning/preview.md` เทียบกับ brief แล้วคัดลอก Epic ที่อนุมัติเป็น `tickets/EP-001.md` หรือ Story เป็น `tickets/EP-001/ST-001.md`
 5. สั่ง AI ว่า "ทำ EP-001" แล้วอนุมัติทีละขั้นตาม [WORKFLOW.md](WORKFLOW.md)
 6. ส่งมอบโค้ดของ Task ด้วย `npm run delivery` ตามขั้นตอนใน [SDLC.md](SDLC.md)
 
-ชุดนี้ไม่มีตัวส่งงานเข้า Jira
+ชุดนี้ไม่มีตัวส่งงานเข้า Jira ดูสิ่งที่ยังขาดและลำดับการพัฒนาใน [ROADMAP.md](ROADMAP.md)
 
 ## รับการแก้ไขจาก template
 สำเนาไม่อัปเดตตาม template เอง ดูรุ่นปัจจุบันใน `TEMPLATE_VERSION` แล้วนำเฉพาะส่วนต่างระหว่าง tag เข้ามาใน branch ใหม่

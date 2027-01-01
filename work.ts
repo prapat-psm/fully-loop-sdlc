@@ -245,7 +245,7 @@ function show(r:Report){
   console.log(r.key+' · '+r.state);
   for(const problem of r.problems)console.log('- '+problem);
   if(r.approve)return console.log('ให้คนอ่าน '+reading(r)+(r.approve.gate==='review'&&r.key.match(/(TK|BUG)-\d+$/)?' และ diff ของโค้ด':'')+' แล้วรันเองใน Terminal:\nnpm run work -- approve '+r.key+' '+r.approve.gate+' '+r.approve.revision);
-  if(r.state==='BUILD')return console.log('ทำตาม '+r.bundle+' (Claude Code: ดูหัวข้อ build ใน task.md)\nหรือให้ Codex ทำ: npm run delivery -- preview '+r.bundle+'\nเสร็จแล้ว: npm run work -- review '+r.key);
+  if(r.state==='BUILD')return console.log('ทำตาม '+r.bundle+' (ให้ AI ใน repo แอปทำ: ดูหัวข้อ build ใน task.md)\nหรือให้ AI ทำใน worktree แยก: npm run delivery -- preview '+r.bundle+'\nเสร็จแล้ว: npm run work -- review '+r.key);
   if(r.children)return console.log('งานลูกที่ยังไม่จบ:\n'+r.children.map(x=>'- '+x).join('\n'));
   if(r.file)console.log('แก้ไฟล์ '+r.file+' ตาม .agents/skills/ai-workflow/SKILL.md');
 }

@@ -16,6 +16,7 @@ for(const scenario of ['review','wrong repo','failed tests','stale task','empty 
   git('-c','user.name=Test','-c','user.email=test@example.invalid','commit','--allow-empty','-qm','start');
   if(scenario==='wrong repo')return assert.throws(()=>link(root,repo,'sample/other','node'),/Wrong/);
   link(root,repo,'sample/app','node');
+  writeFileSync(join(root,'agent.local.json'),'{"name":"codex"}');
   const file=join(root,'APP-1.md');
   writeFileSync(file,'add test');
   const {revision}=prepare(root,file);
@@ -53,6 +54,7 @@ test('reports modified and Thai file names exactly, on a branch with a slash',t=
   git('add','-A');
   git('-c','user.name=Test','-c','user.email=test@example.invalid','commit','-qm','start');
   link(root,repo,'sample/app','node','release/1.0');
+  writeFileSync(join(root,'agent.local.json'),'{"name":"codex"}');
   const file=join(root,'APP-1.md');
   writeFileSync(file,'change');
   const report=run(root,file,prepare(root,file).revision,(cwd,args)=>{
@@ -60,4 +62,21 @@ test('reports modified and Thai file names exactly, on a branch with a slash',t=
     return 0;
   });
   assert.deepEqual(report.files,[' M app.ts','?? ทดสอบ.ts']);
+});
+
+test('changing the agent after preview needs a new approval',t=>{
+  const temp=()=>realpathSync(mkdtempSync(join(tmpdir(),'loop-')));
+  const root=temp(),repo=temp();
+  t.after(()=>{for(const p of [root,repo])rmSync(p,{recursive:true,force:true})});
+  const git=(...args:string[])=>execFileSync('git',args,{cwd:repo,encoding:'utf8'});
+  git('init','-qb','main');
+  git('remote','add','origin','https://github.com/sample/app.git');
+  git('-c','user.name=Test','-c','user.email=test@example.invalid','commit','--allow-empty','-qm','start');
+  link(root,repo,'sample/app','node');
+  const file=join(root,'APP-1.md');
+  writeFileSync(file,'change');
+  writeFileSync(join(root,'agent.local.json'),'{"name":"codex"}');
+  const {revision}=prepare(root,file);
+  writeFileSync(join(root,'agent.local.json'),'{"name":"claude"}');
+  assert.throws(()=>run(root,file,revision),/outdated/);
 });

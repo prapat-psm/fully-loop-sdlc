@@ -1,4 +1,4 @@
-// Inspect the selected workspace without invoking Codex or contacting Jira.
+// Inspect the selected workspace without invoking an AI agent or contacting Jira.
 import {lstatSync,readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {validate} from './planner.ts';
@@ -13,7 +13,7 @@ export function status(root:string) {
     if (!brief.trim()) return 'EMPTY_BRIEF · เพิ่มรายละเอียดงานใน brief.md';
     const dir=join(root,'planning');
     const info=metadata(dir);
-    if (!info) return 'NO_PLAN · รัน npm run plan เมื่อพร้อมใช้โควตา Codex';
+    if (!info) return 'NO_PLAN · รัน npm run plan เมื่อพร้อมใช้โควตา AI';
     if (!info.isDirectory()) return 'INCOMPLETE · ตรวจโฟลเดอร์ planning/';
     const snapshot=read(join(dir,'brief.md'));
     if (!snapshot?.trim()) return 'INCOMPLETE · ตรวจ planning/brief.md';

@@ -7,5 +7,6 @@ planning-failed/
 handoff/
 delivery/
 codebase.local.json
+agent.local.json
 .env*
 .DS_Store

@@ -14,7 +14,7 @@ function fixture(t:{after:(fn:()=>void)=>void}){
   writeFileSync(join(root,'brief.md'),'FR-11 เจ้าของตรวจใบเสนอราคา');
   return root;
 }
-function fakeCodex(cwd:string){
+function fakeAgent(cwd:string){
   for(const file of ['demo.json','booking.json','runs'])assert(!existsSync(join(cwd,file)));
   const write=(name:string,data:string)=>writeFileSync(join(cwd,'planning',name),data);
   for(const name of ['discovery','prd','scope','epics','stories','tests','tasks','state','sprint','risks','preview'])write(name+'.md','FR-11 ตรวจใบเสนอราคา');
@@ -32,10 +32,10 @@ function fakeCodex(cwd:string){
 }
 test('isolates a Thai brief and checks the generated flow',t=>{
   const root=fixture(t);
-  plan(root,fakeCodex);
+  plan(root,fakeAgent);
   assert.equal(read(join(root,'planning/preview.md')),'FR-11 ตรวจใบเสนอราคา');
 });
-test('rejects whitespace before running Codex',t=>{
+test('rejects whitespace before running an agent',t=>{
   const root=fixture(t);
   writeFileSync(join(root,'brief.md'),' \n');
   assert.throws(()=>plan(root,()=>assert.fail('unexpected runner')),/Empty brief/);
@@ -53,7 +53,7 @@ for(const [file,value,reason] of [['review.md','FAIL','Review blocked'],['tests.
   test('rejects invalid '+file,t=>{
     const root=fixture(t);
     assert.throws(()=>plan(root,cwd=>{
-      fakeCodex(cwd);
+      fakeAgent(cwd);
       writeFileSync(join(cwd,'planning',file),value);
     }),new RegExp(reason));
     assert(!existsSync(join(root,'planning')));
@@ -63,18 +63,18 @@ for(const [file,value,reason] of [['review.md','FAIL','Review blocked'],['tests.
 test('blocks plans exceeding sprint limit',t=>{
   const root=fixture(t);
   assert.throws(()=>plan(root,w=>{
-    fakeCodex(w);
+    fakeAgent(w);
     writeFileSync(join(w,'planning','estimates.json'),'[{"EP-001/ST-001":22}]');
   }),/exceeds 21/);
   assert(!existsSync(join(root,'planning')));
 });
 
-test('requires FR or NFR IDs before using Codex quota',t=>{
+test('requires FR or NFR IDs before using AI quota',t=>{
   const root=fixture(t);
   writeFileSync(join(root,'brief.md'),'ทำเว็บจองห้อง');
   assert.throws(()=>plan(root,()=>assert.fail('unexpected runner')),/No FR or NFR/);
 });
-test('explains missing skills before using Codex quota',t=>{
+test('explains missing skills before using AI quota',t=>{
   const root=fixture(t);
   rmSync(join(root,'.agents'),{recursive:true});
   assert.throws(()=>plan(root,()=>assert.fail('unexpected runner')),/Missing \.agents\/skills\/agile-orchestrator/);
@@ -87,7 +87,7 @@ for(const [name,file,value,reason] of [
   test('rejects '+name,t=>{
     const root=fixture(t);
     assert.throws(()=>plan(root,cwd=>{
-      fakeCodex(cwd);
+      fakeAgent(cwd);
       writeFileSync(join(cwd,'planning',file),value);
     }),new RegExp(reason));
   });
@@ -95,7 +95,7 @@ for(const [name,file,value,reason] of [
 test('accepts subtasks listed under an estimated story',t=>{
   const root=fixture(t);
   plan(root,cwd=>{
-    fakeCodex(cwd);
+    fakeAgent(cwd);
     writeFileSync(join(cwd,'planning/sprint.md'),'EP-001/ST-001 → EP-001/ST-001/TK-001');
   });
   assert(existsSync(join(root,'planning')));
@@ -103,7 +103,7 @@ test('accepts subtasks listed under an estimated story',t=>{
 test('keeps a rejected plan for inspection',t=>{
   const root=fixture(t);
   assert.throws(()=>plan(root,cwd=>{
-    fakeCodex(cwd);
+    fakeAgent(cwd);
     writeFileSync(join(cwd,'planning/review.md'),'FAIL\nเหตุผล');
   }),/Review blocked: review[\s\S]*planning-failed/);
   assert(!existsSync(join(root,'planning')));
