@@ -6,18 +6,16 @@
     "node": ">=24"
   },
   "scripts": {
-    "setup": "node setup.ts",
-    "start": "node main.ts check",
-    "fail": "node main.ts fail",
-    "agent": "node agents.ts",
-    "plan": "node main.ts plan",
-    "flow": "node main.ts flow",
-    "test": "node --test tests.ts *.test.ts",
+    "setup": "node scripts/setup.ts",
+    "agent": "node scripts/agents.ts",
+    "plan": "node scripts/main.ts plan",
+    "flow": "node scripts/main.ts flow",
+    "test": "node --test scripts/*.test.ts",
     "typecheck": "tsc --noEmit",
-    "doctor": "node main.ts doctor",
-    "status": "node status.ts",
-    "delivery": "node delivery.ts",
-    "work": "node work.ts"
+    "doctor": "node scripts/main.ts doctor",
+    "status": "node scripts/status.ts",
+    "delivery": "node scripts/delivery.ts",
+    "work": "node scripts/work.ts"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",

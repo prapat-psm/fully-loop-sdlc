@@ -26,7 +26,7 @@ function fixture(t:{after:(fn:()=>void)=>void}){
   const fill=(key:string,stage:string)=>{
     next(root,key);
     const path='work/'+key+'/'+stage+'.md';
-    write(path,readFileSync(join(root,path),'utf8').replace(/(## คำถามค้าง\n)TODO/,'$1ไม่มี').replace(/^- (AC-\S+) TODO$/gm,'- $1 PASS · test ผ่าน').replace('flowchart LR\n  TODO','flowchart LR\n  a --> b')
+    write(path,readFileSync(join(root,path),'utf8').replace(/(## คำถามค้าง\n)TODO/,'$1ไม่มี').replace(/^(- (?:Happy case|API ล่มหรือ timeout|HTTP 40x|HTTP 50x|Edge case): )TODO$/gm,'$1ตอบถูก → AC-01').replace(/^- (AC-\S+) TODO$/gm,'- $1 PASS · test ผ่าน').replace('flowchart LR\n  TODO','flowchart LR\n  a --> b')
       .replace('- AC: TODO','- AC: AC-01').replace('## SUB-01 TODO','## SUB-01 เพิ่มสมาชิก').replaceAll('TODO','เนื้อหา a.ts:1'));
   };
   const plan=(key:string,subs=1)=>{
@@ -45,7 +45,7 @@ test('builds a planned task from the SDLC side and commits both repositories as 
   const revision=plan('TK-001',2);
   await assert.rejects(()=>build(root,'TK-001',pass),/ต้องอนุมัติแผนก่อน/);
   assert(!existsSync(folder(root,'TK-001')));
-  approve(root,'TK-001','plan',revision);
+  approve(root,'TK-001','plan',revision,'อนุมัติ');
   // Names exported by an AI tool must not reach the commits.
   const old={...process.env};
   t.after(()=>{process.env=old});
@@ -69,20 +69,20 @@ test('builds a planned task from the SDLC side and commits both repositories as 
   const first=inspect(root,'TK-001').approve!.revision;
   assert.match(readFileSync(join(root,'work/TK-001/review.md'),'utf8'),/feat: เพิ่มสมาชิก \(TK-001 SUB-01\)/);
   writeFileSync(join(folder(root,'TK-001'),'late.ts'),'late');
-  assert.throws(()=>approve(root,'TK-001','review',first),/โค้ดเปลี่ยน/);
+  assert.throws(()=>approve(root,'TK-001','review',first,'ผ่าน'),/โค้ดเปลี่ยน/);
   fix(root,'TK-001','แก้ชื่อ');
   assert.match(inspect(root,'TK-001').problems[0],/review TK-001 ใหม่/);
   await assert.rejects(()=>startReview(root,'TK-001',()=>1),/ไม่ผ่าน/);
   await startReview(root,'TK-001',pass);
   assert.match(readFileSync(join(root,'work/TK-001/review.md'),'utf8'),/AC-01 PASS[\s\S]*แก้ชื่อ[\s\S]*## เอกสารที่อัปเดต\nเนื้อหา/);
-  approve(root,'TK-001','review',inspect(root,'TK-001').approve!.revision);
+  approve(root,'TK-001','review',inspect(root,'TK-001').approve!.revision,'ผ่าน');
   assert.equal(inspect(root,'TK-001').state,'DONE');
 });
 test('failing tests and agent commits stop the build before anything is recorded',async t=>{
   const {root,app,write,plan}=fixture(t);
   write('work/BUG-001/ticket.md','จองซ้อน AC-01');
   plan('BUG-001');
-  approve(root,'BUG-001','plan',inspect(root,'BUG-001').approve!.revision);
+  approve(root,'BUG-001','plan',inspect(root,'BUG-001').approve!.revision,'อนุมัติ');
   const agent=(extra:(cwd:string)=>void,tests:number)=>(cwd:string,args:string[])=>{
     if(args[0]!=='codex')return tests;
     writeFileSync(join(cwd,'a.ts'),String(Math.random()));extra(cwd);return 0;
@@ -103,7 +103,7 @@ test('a task starts from the unmerged branch of the task it depends on',async t=
   for(const id of ['TK-001','TK-002']){
     const key='EP-001/ST-001/'+id;
     write('work/'+key+'/ticket.md','AC-01');
-    approve(root,key,'plan',plan(key));
+    approve(root,key,'plan',plan(key),'อนุมัติ');
     await start(root,key,pass);
     writeFileSync(join(folder(root,key),id+'.ts'),id);
     done(root,key,'SUB-01','ผ่าน');

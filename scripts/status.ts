@@ -27,7 +27,7 @@ export function status(root:string) {
     return 'READY_FOR_REVIEW · ให้เจ้าของตรวจ planning/preview.md ก่อนอนุมัติ';
   } catch {
     // Never forward raw parser errors that might contain private brief content.
-    return 'INCOMPLETE · ดูสาเหตุด้วย node validate.ts planning brief.md';
+    return 'INCOMPLETE · ดูสาเหตุด้วย node scripts/validate.ts planning brief.md';
   }
 }
 if(import.meta.main) console.log(status(process.cwd()));
