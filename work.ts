@@ -456,7 +456,7 @@ function reading({key,approve}:Report){
 function show(r:Report){
   console.log(r.key+' · '+r.state);
   for(const problem of r.problems)console.log('- '+problem);
-  if(r.approve)return console.log('ให้คนอ่าน '+reading(r)+(r.approve.gate==='review'&&r.key.match(/(TK|BUG)-\d+$/)?' และ diff ของโค้ด':'')+' แล้วรันเองใน Terminal:\nnpm run work -- approve '+r.key+' '+r.approve.gate+' '+r.approve.revision);
+  if(r.approve)return console.log('ให้คนอ่าน '+reading(r)+(r.approve.gate==='review'&&r.key.match(/(TK|BUG)-\d+$/)?' และ diff ของโค้ด':'')+' แล้วเปิด Terminal อีกหน้าต่างและรันเอง (ใช้ ! ในแชตของ AI ไม่ได้):\ncd '+JSON.stringify(process.cwd())+' && npm run work -- approve '+r.key+' '+r.approve.gate+' '+r.approve.revision);
   if(r.state==='BUILD'&&!r.open!.length)return console.log('งานย่อยครบแล้ว: npm run work -- review '+r.key);
   if(r.state==='BUILD')return console.log('งานย่อยที่เหลือ: '+r.open!.join(', ')+'\nAI ที่เปิดอยู่ทำเอง: npm run work -- start '+r.key+' แล้วแก้โค้ดใน delivery/'+r.key+'/code และจบแต่ละข้อด้วย npm run work -- done '+r.key+' '+r.open![0]+' หลักฐาน\nหรือเปิด AI อีกตัวให้ทำจนครบ: npm run work -- build '+r.key);
   if(r.state==='DONE'&&r.code)return console.log('push เอง: git -C '+r.code+' push -u origin HEAD แล้ว push repo SDLC นี้');
@@ -481,7 +481,7 @@ if(import.meta.main){
     else if(action==='handoff'){console.log('สร้าง '+handoff(root,key));saved='ส่งต่องาน'}
     else if(action==='approve'){
       // A speed bump against an agent approving its own work, not a security boundary.
-      assert(process.stdin.isTTY,'การอนุมัติต้องให้คนรันเองใน Terminal');
+      assert(process.stdin.isTTY,'การอนุมัติต้องให้คนรันเองใน Terminal ให้เปิดหน้าต่างใหม่ ใช้ ! ในแชตของ AI ไม่ได้');
       for(const path of approve(root,key,rest[0]??'',rest[1]??''))console.log('สร้าง '+path);
       show(next(root,key));saved='อนุมัติ '+rest[0];
     }else if(action==='status'||action==='wiki')for(const k of list(root)){
