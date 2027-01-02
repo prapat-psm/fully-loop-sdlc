@@ -5,7 +5,7 @@ import {existsSync,mkdirSync,readFileSync,readdirSync,writeFileSync} from 'node:
 import {dirname,join} from 'node:path';
 import {choose,fill} from './agents.ts';
 import {changes,check as checkCode,commit,current,folder,open as openCode,step,type Code,type Job} from './code.ts';
-import {checkCapacity,nextId} from './policy.ts';
+import {nextId} from './policy.ts';
 
 type Type='EP'|'ST'|'TK'|'BUG';
 const stages=['spec','design','diagram','plan','review'] as const;
@@ -19,13 +19,16 @@ interface Item {id:string;title:string;fields:Record<string,string>}
 const keyPattern=/^(EP-\d{3,}(\/ST-\d{3,}(\/(TK|BUG)-\d{3,})?|\/(TK|BUG)-\d{3,})?|(TK|BUG)-\d{3,})$/;
 const idPattern=/\b(?:AC|N?FR)-\d+(?:\.\d+)?\b/g;
 const code=['ทางเลือก','แนวทางที่เลือก','ไฟล์ที่แก้','การทดสอบ','ความเสี่ยงและการย้อนกลับ'];
+const handled='กรณีที่ต้องรองรับ',answers='ถาม-ตอบ';
+// Every item answers each of these, so a failing API or an odd input is decided before any code.
+const cases=['Happy case','API ล่มหรือ timeout','HTTP 40x','HTTP 50x','Edge case'];
 // Required headings and the hint placed under each one in a new file.
 const sections:Record<'spec'|'design',Record<Type,string[]>>={
   spec:{
-    EP:['Description','Objective','ผู้ใช้','ขอบเขต','AC','คำถามค้าง'],
-    ST:['Description','Objective','AC','กรณีผิดพลาด','คำถามค้าง'],
-    TK:['Description','Objective','Root cause','โค้ดปัจจุบัน','AC','คำถามค้าง'],
-    BUG:['Description','วิธีทำซ้ำ','Root cause','โค้ดปัจจุบัน','AC','คำถามค้าง']
+    EP:['Description','ปัญหา','Objective','ผู้ใช้','ขอบเขต','AC',handled,answers,'คำถามค้าง'],
+    ST:['Description','Objective','AC',handled,answers,'คำถามค้าง'],
+    TK:['Description','Objective','Root cause','โค้ดปัจจุบัน','AC',handled,answers,'คำถามค้าง'],
+    BUG:['Description','วิธีทำซ้ำ','Root cause','โค้ดปัจจุบัน','AC',handled,answers,'คำถามค้าง']
   },
   design:{
     EP:['ทางเลือก','แนวทางที่เลือก','สถาปัตยกรรม','ความเสี่ยงและการย้อนกลับ'],
@@ -34,14 +37,15 @@ const sections:Record<'spec'|'design',Record<Type,string[]>>={
   }
 };
 const items:Record<Type,{pattern:RegExp;sample:string;fields:string[]}>={
-  EP:{pattern:/^ST-\d{3,}$/,sample:'ST-001',fields:['งาน','AC','แต้ม','Sprint','ขึ้นกับ']},
+  EP:{pattern:/^ST-\d{3,}$/,sample:'ST-001',fields:['งาน','AC','Sprint','ขึ้นกับ']},
   ST:{pattern:/^TK-\d{3,}$/,sample:'TK-001',fields:['งาน','AC','ขึ้นกับ']},
   TK:{pattern:/^SUB-\d{2,}$/,sample:'SUB-01',fields:['งาน','ไฟล์','Test','AC','ขึ้นกับ']},
   BUG:{pattern:/^SUB-\d{2,}$/,sample:'SUB-01',fields:['งาน','ไฟล์','Test','AC','ขึ้นกับ']}
 };
 const read=(path:string)=>readFileSync(path,'utf8').replace(/\r\n/g,'\n');
 const ids=(text:string)=>new Set(text.match(idPattern));
-const typeOf=(key:string)=>key.split('/').at(-1)!.split('-')[0] as Type;
+const own=(key:string)=>key.split('/').at(-1)!;
+const typeOf=(key:string)=>own(key).split('-')[0] as Type;
 const workPath=(root:string,key:string)=>join(root,'work',key);
 const ticketPath=(root:string,key:string)=>join(workPath(root,key),'ticket.md');
 const isParent=(key:string)=>/^(EP|ST)$/.test(typeOf(key));
@@ -88,14 +92,7 @@ export function parsePlan(type:Type,text:string):Item[]{
     list.push(item);
   }
   assert(list.length,'ยังไม่มีงานย่อยในแผน');
-  if(type==='EP'){
-    const sprints=new Map<string,number[]>();
-    for(const {id,fields:f} of list){
-      assert(/^[1-9]\d*$/.test(f['แต้ม'])&&/^[1-9]\d*$/.test(f.Sprint),id+' แต้ม และ Sprint ต้องเป็นจำนวนเต็มบวก');
-      sprints.set(f.Sprint,[...sprints.get(f.Sprint)??[],Number(f['แต้ม'])]);
-    }
-    for(const points of sprints.values())checkCapacity(points);
-  }
+  if(type==='EP')for(const {id,fields} of list)assert(/^[1-9]\d*$/.test(fields.Sprint),id+' Sprint ต้องเป็นจำนวนเต็มบวก');
   return list;
 }
 // Code and documents are reviewed together, so neither can be forgotten.
@@ -117,6 +114,12 @@ function check(type:Type,stage:Stage,texts:Record<string,string>){
   if(stage==='spec'){
     assert(wanted.size,'AC ต้องเขียนแบบ AC-01 เงื่อนไขที่ตรวจได้');
     for(const id of ids(texts.ticket))assert(wanted.has(id),'AC ใน spec ขาด '+id+' จาก ticket');
+    const lines=headings(text).get(handled)!.split('\n');
+    for(const name of cases){
+      const found=lines.filter(x=>x.startsWith('- '+name+':'));
+      assert(found.length&&found.every(x=>ids(x).size||name!==cases[0]&&/ไม่มี เพราะ\s*\S/.test(x)),handled+' ต้องมีบรรทัดแบบ - '+name+': สิ่งที่เกิด → AC-01'+(name===cases[0]?'':' หรือ - '+name+': ไม่มี เพราะ เหตุผล'));
+      for(const id of ids(found.join()))assert(wanted.has(id),name+' อ้าง AC ที่ไม่มีใน spec: '+id);
+    }
     assert(headings(text).get('คำถามค้าง')==='ไม่มี','ยังมีคำถามค้าง ให้ถามเจ้าของงาน เมื่อครบแล้วเขียนว่า ไม่มี');
   }
   if(stage==='plan'){
@@ -136,13 +139,13 @@ function check(type:Type,stage:Stage,texts:Record<string,string>){
     for(const name of reviewed(type))assert(found.get(name),'ขาดหัวข้อหรือเนื้อหา: '+name);
   }
 }
-function template(key:string,stage:Stage,texts:Record<string,string>){
+function template(key:string,stage:Stage,texts:Record<string,string>,sample=items[typeOf(key)].sample){
   const type=typeOf(key);
   const title='# '+key+' • '+stage+'\n\n';
   if(stage==='spec'||stage==='design')
-    return title+sections[stage][type].map(x=>'## '+x+'\n'+(x==='AC'?'AC-01 TODO':'TODO')+'\n').join('\n');
+    return title+sections[stage][type].map(x=>'## '+x+'\n'+(x==='AC'?'AC-01 TODO':x===handled?cases.map(y=>'- '+y+': TODO').join('\n'):'TODO')+'\n').join('\n');
   if(stage==='diagram')return title+'```mermaid\nflowchart LR\n  TODO\n```\n';
-  if(stage==='plan')return title+'## '+items[type].sample+' TODO\n'+items[type].fields.map(x=>'- '+x+': '+(x==='ขึ้นกับ'?'ไม่มี':'TODO')).join('\n')+'\n';
+  if(stage==='plan')return title+'## '+sample+' TODO\n'+items[type].fields.map(x=>'- '+x+': '+(x==='ขึ้นกับ'?'ไม่มี':'TODO')).join('\n')+'\n';
   return title+'## AC\n'+[...criteria(texts.spec).keys()].map(id=>'- '+id+' TODO\n').join('')+reviewed(type).map(x=>'\n## '+x+'\nTODO\n').join('');
 }
 const statePath=(root:string,key:string)=>join(workPath(root,key),'state.json');
@@ -174,7 +177,15 @@ function children(root:string,key:string,texts:Record<string,string>){
   const found=list(root).filter(x=>dirname(x)===key);
   return [...new Set([...planned,...found])];
 }
-const bundlePath=(key:string)=>'work/'+key+'/'+key.split('/').at(-1)+'.md';
+// Another Epic or Story may already use a number in this plan. A child that exists keeps its number.
+function unused(root:string,key:string,text:string){
+  const all=list(root);
+  for(const {id} of parsePlan(typeOf(key),text)){
+    const other=all.includes(key+'/'+id)?undefined:all.find(x=>own(x)===id);
+    assert(!other,id+' ถูกใช้แล้วที่ '+other+' ให้เริ่มจาก '+own(nextId(all,id.split('-')[0] as Type,key)));
+  }
+}
+const bundlePath=(key:string)=>'work/'+key+'/'+own(key)+'.md';
 
 export function inspect(root:string,key:string):Report{
   const {texts,saved:{approvals,done,code}}=load(root,key);
@@ -191,11 +202,12 @@ export function inspect(root:string,key:string):Report{
     if(stage==='review'&&!parent&&texts.review===undefined)
       return {key,state:'BUILD',file,problems:[],bundle:bundlePath(key),open:subs(key,texts).filter(x=>!done[x])};
     if(texts[stage]===undefined)return {...report,problems:['ยังไม่มีไฟล์']};
-    try{check(type,stage,texts)}catch(e){return {...report,problems:[(e as Error).message]}}
+    const gate=stage==='review'?'review':parent&&stage!=='plan'?'design':'plan';
+    const current=revision(key,gate,texts,code);
+    // Approved files were checked at that time. Later rules must not reopen finished work.
+    if(approvals[gate]!==current)try{check(type,stage,texts);if(stage==='plan'&&parent)unused(root,key,texts.plan)}catch(e){return {...report,problems:[(e as Error).message]}}
     // The design is approved together with its diagram. Task and Bug are small, so their plan covers both.
     if(stage==='spec'||stage==='design'||stage==='diagram'&&!parent)continue;
-    const gate=stage==='diagram'?'design':stage;
-    const current=revision(key,gate,texts,code);
     if(stage==='review'&&code&&code.checked!==code.head)return {...report,problems:['โค้ดเปลี่ยนหลังตรวจ ให้รัน npm run work -- review '+key+' ใหม่']};
     if(approvals[gate]!==current)
       return {...report,problems:approvals[gate]?['ไฟล์เปลี่ยนหลังอนุมัติ ต้องอนุมัติใหม่']:[],approve:{gate,revision:current}};
@@ -208,7 +220,7 @@ export function next(root:string,key:string):Report{
   if(report.file&&!existsSync(join(root,report.file))){
     mkdirSync(workPath(root,key),{recursive:true});
     const stage=(report.state==='BUILD'?'review':report.state.toLowerCase()) as Stage;
-    if(report.state!=='BUILD')writeFileSync(join(root,report.file),template(key,stage,load(root,key).texts),{flag:'wx'});
+    if(report.state!=='BUILD')writeFileSync(join(root,report.file),template(key,stage,load(root,key).texts,isParent(key)?own(nextId(list(root),typeOf(key)==='EP'?'ST':'TK',key)):undefined),{flag:'wx'});
   }
   return report;
 }
@@ -223,8 +235,8 @@ function needs(root:string,key:string){
   if(parent==='.'||typeOf(parent)!=='ST')return [];
   const {texts}=load(root,parent);
   const plan=new Map(parsePlan('ST',texts.plan).map(x=>[x.id,x.fields['ขึ้นกับ']]));
-  const own=plan.get(key.split('/').at(-1)!)??'ไม่มี';
-  return own==='ไม่มี'?[]:own.split(',').map(x=>load(root,parent+'/'+x.trim()).saved.code?.branch).filter(x=>x!==undefined);
+  const waits=plan.get(own(key))??'ไม่มี';
+  return waits==='ไม่มี'?[]:waits.split(',').map(x=>load(root,parent+'/'+x.trim()).saved.code?.branch).filter(x=>x!==undefined);
 }
 export async function start(root:string,key:string,job?:Job){
   building(root,key);
@@ -312,15 +324,27 @@ export function note(root:string,key:string,text:string){
   assert(text.trim(),'ใส่ข้อความ');
   record(root,key,load(root,key).saved,text);
 }
-// "EP", "EP-001/ST" or "TK": opens the next free number of that type. The owner's words go into the ticket unchanged.
+// "EP", "ST-002/TK" or "TK" opens the next free number. "TK-099" opens that number. The owner's words go into the ticket unchanged.
 export function create(root:string,place:string,title:string){
-  const [,parent='',type]=place.match(/^(?:(.+)\/)?(EP|ST|TK|BUG)$/)??[];
-  assert(type&&title.trim(),'ใช้ new EP "ชื่องาน", new EP-001/ST "ชื่องาน" หรือ new TK "ชื่องาน"');
-  const id=nextId(list(root),type as Type,parent);
+  const [,above='',type,number]=place.match(/^(?:(.+)\/)?(EP|ST|TK|BUG)(-\d{3,})?$/)??[];
+  assert(type&&title.trim(),'ใช้ new EP "ชื่องาน", new EP-001/ST "ชื่องาน", new TK "ชื่องาน" หรือ new TK-099 "ชื่องาน"');
+  const all=list(root),parent=above&&find(root,above),free=nextId(all,type as Type,parent);
+  const id=number?free.replace(/-\d+$/,number):free;
   assert(keyPattern.test(id),'เปิด '+type+' ใต้ '+parent+' ไม่ได้');
+  const used=all.find(x=>own(x)===own(id));
+  assert(!used,'เลขนี้ใช้แล้วที่ '+used);
   mkdirSync(workPath(root,id),{recursive:true});
   writeFileSync(ticketPath(root,id),'# '+id+' '+title.replace(/\s+/g,' ').trim()+'\n\n## Description\n'+title.trim()+'\n',{flag:'wx'});
   return id;
+}
+// "TK-099" is enough to name EP-001/ST-002/TK-099. A full path always works.
+export function find(root:string,key:string){
+  const all=list(root);
+  if(all.includes(key))return key;
+  const found=all.filter(x=>x.endsWith('/'+key));
+  assert(found.length<2,key+' มีหลายงาน ให้ระบุเต็ม: '+found.join(', '));
+  assert(found.length||!/^(EP|ST|TK|BUG)-\d{3,}$/.test(key)||existsSync(ticketPath(root,key)),'ไม่พบ '+key+' ถ้าเป็นงานใหม่ให้รัน npm run work -- new '+key+' "ชื่องาน"');
+  return found[0]??key;
 }
 // A bug found on the way gets its own folder beside the work that revealed it and keeps the parent open.
 export function bug(root:string,key:string,title:string){
@@ -333,7 +357,9 @@ export function bug(root:string,key:string,title:string){
   record(root,key,saved,'พบ '+id+' · '+title);
   return id;
 }
-export function approve(root:string,key:string,gate:string,expected:string){
+// The AI records the owner's own reply, so the history shows what was agreed and when.
+export function approve(root:string,key:string,gate:string,expected:string,words:string){
+  assert(words.trim(),'ใส่คำตอบของเจ้าของงานที่อนุมัติ ตามตัวอักษร');
   const report=inspect(root,key);
   assert(report.approve?.gate===gate,'ยังอนุมัติ '+gate+' ไม่ได้ สถานะคือ '+report.state);
   assert(report.approve.revision===expected,'revision ไม่ตรง ให้รัน next แล้วอ่านใหม่');
@@ -365,7 +391,7 @@ export function approve(root:string,key:string,gate:string,expected:string){
     saved.done={};
   }
   saved.approvals[gate as Gate]=expected;
-  record(root,key,saved,'อนุมัติ '+gate+' '+expected);
+  record(root,key,saved,'อนุมัติ '+gate+' '+expected+' · เจ้าของงาน: "'+words.trim()+'"');
   return created;
 }
 // Commit only the work documents in this SDLC folder, as the git user.
@@ -453,41 +479,51 @@ function reading({key,approve}:Report){
   const files=approve!.gate==='review'?['review']:approve!.gate==='design'?['spec','design','diagram']:isParent(key)?['plan']:['spec','design','diagram','plan'];
   return files.map(x=>'work/'+key+'/'+x+'.md').join(', ');
 }
-function show(r:Report){
+// The whole split on one screen, for the owner to approve in chat.
+function outline(root:string,key:string){
+  const list=parsePlan(typeOf(key),load(root,key).texts.plan);
+  return ['แผนมีทั้งหมด '+list.length+' งานย่อย','','|#|งานย่อย|ทำอะไร|AC|ขึ้นกับ|','|---|---|---|---|---|',...list.map(({id,title,fields:f},i)=>'|'+[i+1,id+' '+cell(title),cell(f['งาน']),cell(f.AC),cell(f['ขึ้นกับ'])].join('|')+'|'),''].join('\n');
+}
+function show(root:string,r:Report){
   console.log(r.key+' · '+r.state);
   for(const problem of r.problems)console.log('- '+problem);
-  if(r.approve)return console.log('ให้คนอ่าน '+reading(r)+(r.approve.gate==='review'&&r.key.match(/(TK|BUG)-\d+$/)?' และ diff ของโค้ด':'')+' แล้วรันเองใน Terminal:\nnpm run work -- approve '+r.key+' '+r.approve.gate+' '+r.approve.revision);
+  if(r.approve){
+    if(r.approve.gate==='plan')console.log(outline(root,r.key));
+    return console.log('สรุป '+reading(r)+(r.approve.gate==='review'&&!isParent(r.key)?' และ diff ของโค้ด':'')+' ให้เจ้าของงานในแชต ถามว่าอนุมัติไหม แล้วหยุดรอ\nเมื่อเจ้าของงานตอบตกลงหลังเห็นสรุปนี้ ให้ AI รัน: npm run work -- approve '+r.key+' '+r.approve.gate+' '+r.approve.revision+' "คำตอบของเจ้าของงาน"');
+  }
   if(r.state==='BUILD'&&!r.open!.length)return console.log('งานย่อยครบแล้ว: npm run work -- review '+r.key);
-  if(r.state==='BUILD')return console.log('งานย่อยที่เหลือ: '+r.open!.join(', ')+'\nAI ที่เปิดอยู่ทำเอง: npm run work -- start '+r.key+' แล้วแก้โค้ดใน delivery/'+r.key+'/code และจบแต่ละข้อด้วย npm run work -- done '+r.key+' '+r.open![0]+' หลักฐาน\nหรือเปิด AI อีกตัวให้ทำจนครบ: npm run work -- build '+r.key);
-  if(r.state==='DONE'&&r.code)return console.log('push เอง: git -C '+r.code+' push -u origin HEAD แล้ว push repo SDLC นี้');
+  if(r.state==='BUILD'){
+    const where='delivery/'+r.key+'/code';
+    return console.log('แผนอนุมัติแล้ว ทำต่อได้จนครบโดยไม่ต้องถามอีก งานย่อยที่เหลือ: '+r.open!.join(', ')+'\n'+(existsSync(join(root,where))?'แก้โค้ดใน '+where:'เริ่มด้วย: npm run work -- start '+r.key)+' จบแต่ละข้อด้วย npm run work -- done '+r.key+' '+r.open![0]+' หลักฐาน');
+  }
+  if(r.state==='DONE'&&r.code)return console.log('ถามเจ้าของงานว่าจะให้ push ไหม ถ้าตกลงให้ AI รัน: git -C '+r.code+' push -u origin HEAD แล้ว push repo SDLC นี้');
   if(r.children)return console.log('งานลูกที่ยังไม่จบ:\n'+r.children.map(x=>'- '+x).join('\n'));
-  if(r.file)console.log('แก้ไฟล์ '+r.file+' ตาม .agents/skills/ai-workflow/SKILL.md');
+  if(r.file)console.log('แก้ไฟล์ '+r.file+' ตาม .agents/skills/ai-workflow/'+{EP:'epic',ST:'story',TK:'task',BUG:'task'}[typeOf(r.key)]+'.md');
 }
 if(import.meta.main){
   try{
-    const [action,key='',...rest]=process.argv.slice(2);
+    const [action,given='',...rest]=process.argv.slice(2);
     const root=process.cwd();
+    const key=action==='new'||!given?given:find(root,given);
     const text=rest.join(' ');
     let saved='';
-    if(action==='next')show(next(root,key));
+    if(action==='next')show(root,next(root,key));
     else if(action==='new'){const id=create(root,key,text);console.log('สร้าง work/'+id+'/ticket.md\nต่อไป: npm run work -- next '+id)}
     else if(action==='start'){const code=await start(root,key);console.log('แก้โค้ดใน '+folder(root,key)+' บน '+code.branch);saved='เริ่มเขียนโค้ด'}
-    else if(action==='build'){await build(root,key);show(inspect(root,key))}
+    else if(action==='build'){await build(root,key);show(root,inspect(root,key))}
     else if(action==='commit'){fix(root,key,text);saved=text}
     else if(action==='review'){console.log('กรอก '+await startReview(root,key));saved='ตรวจโค้ด'}
-    else if(action==='done'){done(root,key,rest[0]??'',rest.slice(1).join(' '));show(inspect(root,key));saved=rest[0]+' เสร็จ'}
+    else if(action==='done'){done(root,key,rest[0]??'',rest.slice(1).join(' '));show(root,inspect(root,key));saved=rest[0]+' เสร็จ'}
     else if(action==='note'){note(root,key,text);saved=text}
     else if(action==='bug'){const id=bug(root,key,text);console.log('สร้าง work/'+id+'/ticket.md');saved='พบ '+id}
     else if(action==='handoff'){console.log('สร้าง '+handoff(root,key));saved='ส่งต่องาน'}
     else if(action==='approve'){
-      // A speed bump against an agent approving its own work, not a security boundary.
-      assert(process.stdin.isTTY,'การอนุมัติต้องให้คนรันเองใน Terminal');
-      for(const path of approve(root,key,rest[0]??'',rest[1]??''))console.log('สร้าง '+path);
-      show(next(root,key));saved='อนุมัติ '+rest[0];
+      for(const path of approve(root,key,rest[0]??'',rest[1]??'',rest.slice(2).join(' ')))console.log('สร้าง '+path);
+      show(root,next(root,key));saved='อนุมัติ '+rest[0];
     }else if(action==='status'||action==='wiki')for(const k of list(root)){
-      const {report,progress}=summary(root,k);
-      console.log(k+' · '+report.state+(progress?' · '+progress:'')+(report.state==='ERROR'?' · '+report.problems.join():''));
-    }else throw Error('ใช้ new TYPE ชื่องาน, next KEY, approve KEY GATE REVISION, build KEY, start KEY, done KEY SUB หลักฐาน, commit KEY สิ่งที่แก้, review KEY, bug KEY อาการ, note KEY ข้อความ, handoff KEY, status หรือ wiki');
+      const {title,report,progress}=summary(root,k);
+      console.log(k+' '+title+' · '+report.state+(progress?' · '+progress:'')+(report.state==='ERROR'?' · '+report.problems.join():''));
+    }else throw Error('ใช้ new TYPE ชื่องาน, next KEY, approve KEY GATE REVISION คำตอบของเจ้าของงาน, build KEY, start KEY, done KEY SUB หลักฐาน, commit KEY สิ่งที่แก้, review KEY, bug KEY อาการ, note KEY ข้อความ, handoff KEY, status หรือ wiki');
     if(!saved)refresh(root);
     else try{sync(root,key,saved)}
     catch(e){throw Error('บันทึกงานแล้ว แต่ยังไม่ได้ commit repo SDLC: '+(e as Error).message)}

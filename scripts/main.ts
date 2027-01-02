@@ -2,7 +2,7 @@ import {plan} from './planner.ts';
 import {existsSync,writeFileSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
 import assert from 'node:assert/strict';
-import {render,read,sprint} from './workflow.ts';
+import {render,read} from './workflow.ts';
 import {choose,health} from './agents.ts';
 function network(){
   const mac='/Applications/Tailscale.app/Contents/MacOS/Tailscale';
@@ -40,16 +40,8 @@ function main(){
     return;
   }
   if(mode==='flow')return flow(action,input,out);
-  if(mode==='check'&&action==='fail'||mode==='fail')return sprint(8,true);
-  assert(['check','plan'].includes(mode),'Unknown mode');
-  if(mode==='check'){
-  console.log(sprint(action==='--budget'?Number(input):8));
-  flow('check','booking.json','booking.md');
-  return;
-  }
-  if(mode==='plan'){
-    plan(process.cwd());
-    console.log('Review planning/preview.md manually');
-  }
+  assert(mode==='plan','Unknown mode');
+  plan(process.cwd());
+  console.log('Review planning/preview.md manually');
 }
 try{main()}catch(e){console.error(e instanceof Error?e.message:'Failed');process.exitCode=1}

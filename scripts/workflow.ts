@@ -1,6 +1,5 @@
-import {checkCapacity} from "./policy.ts";
 import assert from 'node:assert/strict';
-import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
+import {readFileSync} from 'node:fs';
 export const read=(path:string)=>readFileSync(path,'utf8');
 export interface Flow {
   start:string;
@@ -52,35 +51,4 @@ export function render({start,nodes,cases}:Flow){
   assert.equal(types.size,2,'need success and fail');
   assert(!edges.size,'untested '+[...edges]);
   return lines.join('\n')+'\n';
-}
-interface Story {id:string;fr:string;title:string;test:string;needs:string[];points:number}
-export function sprint(budget:number,fail=false){
-  checkCapacity([budget]);
-  assert(Number.isSafeInteger(budget)&&budget>=0,'Invalid budget');
-  const d:{brief:string;epic:string;stories:Story[]}=JSON.parse(read('demo.json'));
-  const dir='runs/'+(fail?'fail':budget);
-  mkdirSync(dir,{recursive:true});
-  const trace=[d.brief,d.epic],ids=new Set<string>(),chosen=new Set<string>();
-  const save=()=>writeFileSync(dir+'/trace.md',['# Run log','','~~~mermaid','flowchart TD',...trace.map((_,i)=>(i?'N'+(i-1)+' --> ':'')+'N'+i+'["Step '+(i+1)+'"]'),'~~~','',...trace.map((x,i)=>(i+1)+'. '+x),''].join('\n'));
-  if(fail)d.stories[1].test='';
-  for(const s of d.stories){
-    if(!s.id||ids.has(s.id)||!s.fr||!s.test?.trim()||!Number.isInteger(s.points)||s.points<=0||!s.needs.every(k=>ids.has(k))){
-      trace.push('Review FAIL '+s.id);save();throw Error(trace.at(-1));
-    }
-    ids.add(s.id);
-  }
-  trace.push('Review PASS');
-  let used=0;
-  const board=['# '+d.epic,'','|Story|Status|SP|Test|','|---|---|---|---|'];
-  for(const s of d.stories){
-    const missing=s.needs.filter(k=>!chosen.has(k));
-    const status=missing.length?'Backlog · รอ '+missing.join(','):used+s.points>budget?'Backlog · เกินงบ':'Sprint 1';
-    if(status==='Sprint 1'){used+=s.points;chosen.add(s.id)}
-    trace.push(s.id+' '+status);
-    board.push('|'+[s.fr+' → '+s.id+' '+s.title,status,s.points,s.test].join('|')+'|');
-  }
-  const result=used+'/'+budget+' SP';
-  trace.push(result);save();
-  writeFileSync(dir+'/board.md',board.join('\n')+'\n\n'+result+'\n');
-  return result;
 }

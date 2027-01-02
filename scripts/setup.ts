@@ -72,6 +72,6 @@ if(import.meta.main){
     const c=setup(realpathSync('.'),path,profile,branch);
     console.log('เชื่อมกับ '+c.origin+' · branch '+c.branch+' · profile '+c.profile);
     for(const check of profiles[c.profile])console.log('  ตรวจด้วย: '+check.join(' '));
-    console.log('ต่อไป: แก้ brief.md แล้วรัน npm run status');
+    console.log('ต่อไป: ให้เจ้าของงานบอกความต้องการในแชต เช่น /epic-writer สร้างระบบสมาชิก');
   }catch(e){console.error(e instanceof Error?e.message:'Failed');process.exitCode=1}
 }

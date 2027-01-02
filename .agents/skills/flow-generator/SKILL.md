@@ -5,7 +5,7 @@ description: ใช้เมื่อต้องสร้างหรือแ�
 
 # Flow Generator
 
-แก้เฉพาะ `flow.json` ส่วน `flow.md` ให้โปรแกรมสร้าง ห้ามแก้ด้วยมือ ดู type `Flow` ใน `workflow.ts`
+แก้เฉพาะ `flow.json` ส่วน `flow.md` ให้โปรแกรมสร้าง ห้ามแก้ด้วยมือ ดู type `Flow` ใน `scripts/workflow.ts`
 
 ## รูปแบบ flow.json
 
@@ -41,8 +41,8 @@ description: ใช้เมื่อต้องสร้างหรือแ�
 ## คำสั่ง
 
 ```bash
-node main.ts flow build planning/flow.json planning/flow.md
-node main.ts flow check planning/flow.json planning/flow.md
+node scripts/main.ts flow build planning/flow.json planning/flow.md
+node scripts/main.ts flow check planning/flow.json planning/flow.md
 ```
 
 ต้องได้ `Flow PASS` จาก check หลังการแก้ครั้งสุดท้าย ถ้าไม่ผ่านให้แก้ `flow.json` แล้ว build ใหม่
