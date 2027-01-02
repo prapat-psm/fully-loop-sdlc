@@ -5,7 +5,7 @@ import {existsSync,mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from
 import {dirname,join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {spawnSync} from 'node:child_process';
-import {approve,bug,create,done,find,handoff,inspect,list,next,note,parsePlan,refresh,startReview} from './work.ts';
+import {approve,bug,create,done,find,handoff,inspect,list,next,note,parsePlan,refresh,startReview,warnings} from './work.ts';
 
 function fixture(t:{after:(fn:()=>void)=>void}){
   const root=mkdtempSync(join(tmpdir(),'work-'));
@@ -193,4 +193,33 @@ test('a plan starts from a free number and cannot reuse one from another Epic',t
   assert.match(text,/^## ST-002 /m);
   writeFileSync(path,text.replace('ST-002','ST-001'));
   assert.match(inspect(root,'EP-002').problems[0],/ST-001 ถูกใช้แล้วที่ EP-001\/ST-001 ให้เริ่มจาก ST-002/);
+});
+
+test('a spec lists everything it lacks at once',t=>{
+  const {root,write,fill}=fixture(t);
+  write('work/EP-001/ticket.md','AC-01');
+  fill('EP-001','spec',s=>s.replace(/## ปัญหา\n.*\n/,'').replace(/## ถาม-ตอบ\n.*\n/,'').replace(/^- HTTP [45]0x.*\n/gm,''));
+  const all=inspect(root,'EP-001').problems.join('\n');
+  for(const name of ['ปัญหา','ถาม-ตอบ','HTTP 40x','HTTP 50x'])assert(all.includes(name),name);
+});
+test('a changed parent plan marks the children that no longer match it',t=>{
+  const {root,write,planned,pass}=fixture(t);
+  const epic='work/EP-001/',path=(x:string)=>join(root,epic,x);
+  write(epic+'ticket.md','AC-01');
+  planned('EP-001');
+  assert.deepEqual(warnings(root,'EP-001/ST-001'),[]);
+  const plan=readFileSync(path('plan.md'),'utf8');
+  write(epic+'plan.md',plan.replace(/^- งาน: .*$/m,'- งาน: แสดงแต้มในอีเมล'));
+  pass('EP-001','plan');
+  assert.match(warnings(root,'EP-001/ST-001').join(),/ไม่ตรงกับแผนของ EP-001: งาน/);
+  refresh(root);
+  assert.match(readFileSync(path('ST-001/status.md'),'utf8'),/ไม่ตรงกับแผนของ EP-001/);
+  const ticket=readFileSync(path('ST-001/ticket.md'),'utf8');
+  write(epic+'ST-001/ticket.md',ticket.replace(/## Description\n.*\n/,'## Description\nแสดงแต้มในอีเมล\n')+'\nโน้ตที่เพิ่มเองไม่นับ\n');
+  assert.deepEqual(warnings(root,'EP-001/ST-001'),[]);
+  write(epic+'plan.md',plan.replace('ST-001','ST-002'));
+  pass('EP-001','plan');
+  assert.match(warnings(root,'EP-001/ST-001').join(),/ไม่อยู่ในแผนของ EP-001/);
+  // A bug is never part of the plan.
+  assert.deepEqual(warnings(root,bug(root,'EP-001','แต้มผิด')),[]);
 });

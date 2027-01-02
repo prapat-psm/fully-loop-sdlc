@@ -23,7 +23,7 @@ export function detectProfile(app:string){
     assert(pnpm||npm,'No pnpm or npm lockfile in the app. '+choose);
     return pnpm?'next':'next-npm';
   }
-  if(deps['@nestjs/core']&&pnpm)return 'nest';
+  if(deps['@nestjs/core']&&pnpm)return deps.vitest?'nest-vitest':'nest';
   throw Error('Cannot detect a profile. '+choose);
 }
 

@@ -1,7 +1,7 @@
 // The app side of one work item: its worktree, its checks, and commits made only as the configured git user.
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {existsSync,mkdirSync} from 'node:fs';
+import {existsSync,mkdirSync,readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {linked} from './delivery.ts';
 import {execute} from './log.ts';
@@ -102,6 +102,13 @@ export function current(root:string,key:string,code:Code){
     assert(!hash||!aiEmail.test(author)&&!aiEmail.test(committer)&&!aiCredit.test(body),'commit '+hash+' มีชื่อ AI ให้แก้ข้อความหรือผู้เขียนก่อน');
   }
   return {dir,head:git(dir,'rev-parse','HEAD'),clean:!git(dir,'status','--porcelain')};
+}
+// The latest commit of the task's branch, or nothing when the branch was deleted or lives on another machine.
+export function tip(root:string,code:Code){
+  const link=join(root,'codebase.local.json');
+  if(!existsSync(link))return;
+  const r=run(JSON.parse(readFileSync(link,'utf8')).repo,['rev-parse','--verify','--quiet','refs/heads/'+code.branch]);
+  return r.status===0?r.stdout.trim():undefined;
 }
 export async function check(root:string,key:string,all:boolean,job?:Job){
   const {checks}=linked(root);

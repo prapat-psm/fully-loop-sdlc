@@ -1,12 +1,12 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
-import {chmodSync,existsSync,mkdirSync,mkdtempSync,readFileSync,realpathSync,rmSync,writeFileSync} from 'node:fs';
+import {chmodSync,existsSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,realpathSync,rmSync,writeFileSync} from 'node:fs';
 import {dirname,join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {commit,folder} from './code.ts';
 import {link} from './delivery.ts';
-import {approve,build,done,fix,inspect,next,start,startReview,sync} from './work.ts';
+import {approve,build,done,fix,inspect,next,start,startReview,sync,warnings} from './work.ts';
 
 const sh=(cwd:string,...args:string[])=>execFileSync('git',args,{cwd,encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();
 function fixture(t:{after:(fn:()=>void)=>void}){
@@ -47,8 +47,7 @@ test('builds a planned task from the SDLC side and commits both repositories as 
   assert(!existsSync(folder(root,'TK-001')));
   approve(root,'TK-001','plan',revision,'อนุมัติ');
   // Names exported by an AI tool must not reach the commits.
-  const old={...process.env};
-  t.after(()=>{process.env=old});
+  t.after(()=>{delete process.env.GIT_AUTHOR_NAME;delete process.env.GIT_AUTHOR_EMAIL});
   process.env.GIT_AUTHOR_NAME='Claude';process.env.GIT_AUTHOR_EMAIL='noreply@anthropic.com';
   let calls=0;
   const prompts:string[]=[];
@@ -64,6 +63,8 @@ test('builds a planned task from the SDLC side and commits both repositories as 
   assert.equal(sh(app,'status','--porcelain'),'');
   assert.equal(sh(app,'branch','--show-current'),'main');
 
+  await assert.rejects(()=>startReview(root,'TK-001',cwd=>{writeFileSync(join(cwd,'cache.json'),'{}');return 0}),/ตัวตรวจแก้ไฟล์ในโค้ด: cache\.json/);
+  rmSync(join(folder(root,'TK-001'),'cache.json'));
   await startReview(root,'TK-001',pass);
   fill('TK-001','review');
   const first=inspect(root,'TK-001').approve!.revision;
@@ -77,6 +78,20 @@ test('builds a planned task from the SDLC side and commits both repositories as 
   assert.match(readFileSync(join(root,'work/TK-001/review.md'),'utf8'),/AC-01 PASS[\s\S]*แก้ชื่อ[\s\S]*## เอกสารที่อัปเดต\nเนื้อหา/);
   approve(root,'TK-001','review',inspect(root,'TK-001').approve!.revision,'ผ่าน');
   assert.equal(inspect(root,'TK-001').state,'DONE');
+  assert.deepEqual(warnings(root,'TK-001'),[]);
+  await assert.rejects(()=>startReview(root,'TK-001',pass),/ยังไม่ถึงขั้นตรวจผล/);
+
+  // A commit after acceptance was never reviewed. The same review accepts it.
+  writeFileSync(join(folder(root,'TK-001'),'after.ts'),'after');
+  commit(folder(root,'TK-001'),'feat: after');
+  assert.match(warnings(root,'TK-001').join(),/โค้ดเปลี่ยนหลังตรวจรับ/);
+  await startReview(root,'TK-001',pass);
+  assert.equal(inspect(root,'TK-001').state,'REVIEW');
+  approve(root,'TK-001','review',inspect(root,'TK-001').approve!.revision,'ผ่าน');
+  assert.deepEqual(warnings(root,'TK-001'),[]);
+  // A branch deleted after merging is normal.
+  sh(app,'worktree','remove','--force',folder(root,'TK-001'));sh(app,'branch','-qD','sdlc/TK-001');
+  assert.deepEqual(warnings(root,'TK-001'),[]);
 });
 test('failing tests and agent commits stop the build before anything is recorded',async t=>{
   const {root,app,write,plan}=fixture(t);
@@ -137,4 +152,17 @@ test('a document commit leaves other staged files alone',t=>{
   sync(root,'TK-001','note');
   assert.doesNotMatch(sh(root,'show','--name-only','--format=','HEAD'),/mine/);
   assert.equal(sh(root,'diff','--cached','--name-only'),'mine.txt');
+});
+test('a failing check stops a real run, commits nothing and leaves its output in the log',async t=>{
+  const {root,app,write,plan}=fixture(t);
+  write('work/TK-001/ticket.md','AC-01');
+  approve(root,'TK-001','plan',plan('TK-001'),'อนุมัติ');
+  const broken="require('node:fs').writeFileSync('a.test.js','throw Error(String(40+2)+\\' is wrong\\')')";
+  writeFileSync(join(root,'agent.local.json'),JSON.stringify({name:'fake',command:[process.execPath,'-e',broken,'{prompt}']}));
+  delete process.env.NODE_TEST_CONTEXT;
+  await assert.rejects(()=>build(root,'TK-001'),/ไม่ผ่าน: node --test ดู .*node---test\.log/);
+  const logs=join(root,'delivery/TK-001/logs'),log=readdirSync(logs).find(x=>x.endsWith('node---test.log'))!;
+  assert.match(readFileSync(join(logs,log),'utf8'),/42 is wrong/);
+  assert.equal(sh(app,'log','--format=%s','main..sdlc/TK-001'),'');
+  assert.deepEqual(inspect(root,'TK-001').open,['SUB-01']);
 });
