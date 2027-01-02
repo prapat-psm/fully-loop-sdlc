@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto';
 import {existsSync,mkdirSync,readFileSync,readdirSync,writeFileSync} from 'node:fs';
 import {dirname,join} from 'node:path';
 import {choose,fill} from './agents.ts';
-import {changes,check as checkCode,commit,current,folder,open as openCode,step,type Code,type Job} from './code.ts';
+import {changes,check as checkCode,commit,current,folder,git,open as openCode,step,tip,type Code,type Job} from './code.ts';
 import {nextId} from './policy.ts';
 
 type Type='EP'|'ST'|'TK'|'BUG';
@@ -97,29 +97,31 @@ export function parsePlan(type:Type,text:string):Item[]{
 }
 // Code and documents are reviewed together, so neither can be forgotten.
 const reviewed=(type:Type)=>type==='EP'||type==='ST'?['เอกสารที่อัปเดต']:['โค้ดที่เปลี่ยน','เอกสารที่อัปเดต'];
-function check(type:Type,stage:Stage,texts:Record<string,string>){
-  const text=texts[stage];
+// Missing headings and cases come back as one list, so a document is completed in one pass.
+function check(type:Type,stage:Stage,texts:Record<string,string>):string[]{
+  const text=texts[stage],missing:string[]=[];
   assert(!/\bTODO\b/.test(text),'ยังมี TODO');
   if(stage==='spec'||stage==='design'){
     const found=headings(text);
-    for(const name of sections[stage][type])assert(found.get(name),'ขาดหัวข้อหรือเนื้อหา: '+name);
+    for(const name of sections[stage][type])if(!found.get(name))missing.push('ขาดหัวข้อหรือเนื้อหา: '+name);
   }
   if(stage==='diagram'){
     const chart=text.match(/^(```|~~~)mermaid\n([\s\S]*?)^\1/m)?.[2].trim();
     assert(chart&&chart.includes('\n'),'diagram.md ต้องมีแผนภาพ mermaid');
   }
+  const wanted=new Set(criteria(texts.spec).keys());
+  const handling=stage==='spec'&&headings(text).get(handled);
+  if(handling)for(const name of cases){
+    const found=handling.split('\n').filter(x=>x.startsWith('- '+name+':'));
+    if(!found.length||!found.every(x=>ids(x).size||name!==cases[0]&&/ไม่มี เพราะ\s*\S/.test(x)))missing.push(handled+' ต้องมีบรรทัดแบบ - '+name+': สิ่งที่เกิด → AC-01'+(name===cases[0]?'':' หรือ - '+name+': ไม่มี เพราะ เหตุผล'));
+    for(const id of ids(found.join()))if(!wanted.has(id))missing.push(name+' อ้าง AC ที่ไม่มีใน spec: '+id);
+  }
+  if(missing.length)return missing;
   if(stage==='spec'&&type==='BUG')
     assert(/[\w.-]+\.\w+:\d+/.test(headings(text).get('Root cause')!),'Root cause ต้องอ้างหลักฐานแบบ ไฟล์:บรรทัด');
-  const wanted=new Set(criteria(texts.spec).keys());
   if(stage==='spec'){
     assert(wanted.size,'AC ต้องเขียนแบบ AC-01 เงื่อนไขที่ตรวจได้');
     for(const id of ids(texts.ticket))assert(wanted.has(id),'AC ใน spec ขาด '+id+' จาก ticket');
-    const lines=headings(text).get(handled)!.split('\n');
-    for(const name of cases){
-      const found=lines.filter(x=>x.startsWith('- '+name+':'));
-      assert(found.length&&found.every(x=>ids(x).size||name!==cases[0]&&/ไม่มี เพราะ\s*\S/.test(x)),handled+' ต้องมีบรรทัดแบบ - '+name+': สิ่งที่เกิด → AC-01'+(name===cases[0]?'':' หรือ - '+name+': ไม่มี เพราะ เหตุผล'));
-      for(const id of ids(found.join()))assert(wanted.has(id),name+' อ้าง AC ที่ไม่มีใน spec: '+id);
-    }
     assert(headings(text).get('คำถามค้าง')==='ไม่มี','ยังมีคำถามค้าง ให้ถามเจ้าของงาน เมื่อครบแล้วเขียนว่า ไม่มี');
   }
   if(stage==='plan'){
@@ -138,6 +140,7 @@ function check(type:Type,stage:Stage,texts:Record<string,string>){
     const found=headings(text);
     for(const name of reviewed(type))assert(found.get(name),'ขาดหัวข้อหรือเนื้อหา: '+name);
   }
+  return [];
 }
 function template(key:string,stage:Stage,texts:Record<string,string>,sample=items[typeOf(key)].sample){
   const type=typeOf(key);
@@ -205,7 +208,11 @@ export function inspect(root:string,key:string):Report{
     const gate=stage==='review'?'review':parent&&stage!=='plan'?'design':'plan';
     const current=revision(key,gate,texts,code);
     // Approved files were checked at that time. Later rules must not reopen finished work.
-    if(approvals[gate]!==current)try{check(type,stage,texts);if(stage==='plan'&&parent)unused(root,key,texts.plan)}catch(e){return {...report,problems:[(e as Error).message]}}
+    if(approvals[gate]!==current)try{
+      const missing=check(type,stage,texts);
+      if(missing.length)return {...report,problems:missing};
+      if(stage==='plan'&&parent)unused(root,key,texts.plan);
+    }catch(e){return {...report,problems:[(e as Error).message]}}
     // The design is approved together with its diagram. Task and Bug are small, so their plan covers both.
     if(stage==='spec'||stage==='design'||stage==='diagram'&&!parent)continue;
     if(stage==='review'&&code&&code.checked!==code.head)return {...report,problems:['โค้ดเปลี่ยนหลังตรวจ ให้รัน npm run work -- review '+key+' ใหม่']};
@@ -213,6 +220,29 @@ export function inspect(root:string,key:string):Report{
       return {...report,problems:approvals[gate]?['ไฟล์เปลี่ยนหลังอนุมัติ ต้องอนุมัติใหม่']:[],approve:{gate,revision:current}};
   }
   return {key,state:'DONE',problems:[],...(code?{code:'delivery/'+key+'/code'}:{})};
+}
+// What the state alone does not show: code added after acceptance, and a ticket its approved parent plan no longer matches.
+export function warnings(root:string,key:string):string[]{
+  const found:string[]=[];
+  const {texts,saved:{code}}=load(root,key);
+  if(code&&inspect(root,key).state==='DONE'){
+    const head=tip(root,code);
+    if(head&&head!==code.head)found.push('โค้ดเปลี่ยนหลังตรวจรับ '+code.head.slice(0,8)+' → '+head.slice(0,8)+' ต้องตรวจใหม่: npm run work -- review '+key);
+  }
+  const parent=dirname(key);
+  if(parent==='.'||typeOf(key)==='BUG'||!existsSync(ticketPath(root,parent)))return found;
+  const above=load(root,parent);
+  if(!above.texts.plan||above.saved.approvals.plan!==revision(parent,'plan',above.texts))return found;
+  const item=parsePlan(typeOf(parent),above.texts.plan).find(x=>x.id===own(key));
+  if(!item)return [...found,'ไม่อยู่ในแผนของ '+parent+' ให้ถามเจ้าของงานว่าจะเพิ่มในแผนหรือยกเลิก'];
+  const lines=criteria(above.texts.spec),wanted=[...ids(item.fields.AC)];
+  const given=criteria(texts.ticket);
+  const differs=[
+    ...(texts.ticket.includes(item.fields['งาน'])?[]:['งาน']),
+    ...(wanted.every(id=>texts.ticket.includes(lines.get(id)!))&&[...given.keys()].every(id=>wanted.includes(id))?[]:['AC']),
+    ...(headings(texts.ticket).get('ขึ้นกับ')?.split('\n')[0].trim()===item.fields['ขึ้นกับ']?[]:['ขึ้นกับ'])
+  ];
+  return differs.length?[...found,'ไม่ตรงกับแผนของ '+parent+': '+differs.join(', ')+' ให้แก้ work/'+key+'/ticket.md ตามแผน แล้วขออนุมัติใหม่']:found;
 }
 // Create only the file for the current stage. Existing files are never overwritten.
 export function next(root:string,key:string):Report{
@@ -302,7 +332,7 @@ function section(text:string,name:string,body:string){
 export async function startReview(root:string,key:string,job?:Job){
   const report=inspect(root,key);
   const {texts,saved}=load(root,key);
-  const again=report.state==='REVIEW'&&saved.code;
+  const again=saved.code&&(report.state==='REVIEW'||report.state==='DONE'&&tip(root,saved.code)!==saved.code.head);
   assert(report.state==='BUILD'||again,'ยังไม่ถึงขั้นตรวจผล: '+report.state);
   const left=subs(key,texts).filter(x=>!saved.done[x]);
   assert(!left.length,'งานย่อยยังไม่จบ: '+left.join(', '));
@@ -311,7 +341,8 @@ export async function startReview(root:string,key:string,job?:Job){
     const before=current(root,key,saved.code);
     assert(before.clean,'มีไฟล์ที่ยังไม่ commit ให้รัน npm run work -- commit '+key+' "สิ่งที่แก้"');
     const passed=await checkCode(root,key,true,job);
-    assert(current(root,key,saved.code).clean,'ตัวตรวจแก้ไฟล์ในโค้ด ให้ตรวจ '+before.dir);
+    const touched=git(before.dir,'status','--porcelain').split('\n').filter(Boolean).map(x=>x.slice(3));
+    assert(!touched.length,'ตัวตรวจแก้ไฟล์ในโค้ด: '+touched.slice(0,5).join(', ')+' ถ้าเป็นไฟล์ที่สร้างอัตโนมัติ ให้เพิ่มใน .gitignore ของแอป · '+before.dir);
     saved.code.head=saved.code.checked=before.head;
     text=section(text,'โค้ดที่เปลี่ยน',changes(root,key,saved.code));
     record(root,key,saved,'ตรวจ '+before.head.slice(0,8)+' · '+passed);
@@ -381,7 +412,7 @@ export function approve(root:string,key:string,gate:string,expected:string,words
         created.push('work/'+key+'/'+id+'/ticket.md');
       }
     }else{
-      // delivery.ts reads this file as its ticket, so the coding agent receives the approved design and plan.
+      // build() sends this file, so the coding agent receives the approved design and plan.
       const body=['ทำตามแผนที่อนุมัติแล้วทีละ SUB เขียน test ให้ fail ก่อน แล้วแก้ให้ผ่าน ห้ามทำนอกแผน ถ้าแผนผิดให้หยุดและรายงาน',texts.ticket,texts.spec,texts.design,texts.diagram,texts.plan].join('\n\n');
       assert(body.trim().length<24000,'งานใหญ่เกินไป ให้แบ่ง Task');
       writeFileSync(join(root,bundlePath(key)),body);
@@ -420,11 +451,12 @@ function summary(root:string,key:string){
   let report:Report;
   try{report=inspect(root,key)}catch(e){report={key,state:'ERROR',problems:[(e as Error).message]}}
   const title=texts.ticket.match(/^# (.+)$/m)?.[1].replace(key,'').trim()||key;
-  let progress='';
+  let progress='',alerts:string[]=[];
+  try{alerts=warnings(root,key)}catch{/* The state already reports a broken file. */}
   try{
     if(!isParent(key)&&saved.approvals.plan){const all=subs(key,texts);progress=all.filter(x=>saved.done[x]).length+'/'+all.length+' SUB'}
   }catch{/* The plan is being edited. */}
-  return {title,report,saved,progress,spec,design};
+  return {title,report,saved,progress,alerts,spec,design};
 }
 const cell=(text:string)=>text.replace(/\s+/g,' ').replaceAll('|','\\|');
 const day=(at:string)=>at.slice(0,10);
@@ -441,15 +473,15 @@ const generated='<!-- สร้างโดย npm run work ห้ามแก�
 // Status and wiki pages are views of the work folders. Rewriting them never loses anything.
 export function refresh(root:string){
   const rows=list(root).map(key=>({key,...summary(root,key)}));
-  for(const {key,title,report,progress,saved} of rows){
-    writeFileSync(join(workPath(root,key),'status.md'),generated+['# '+key+' '+title,'','- สถานะ: **'+report.state+'**'+(progress?' · '+progress:''),'- ขั้นต่อไป: '+following(report),'','## ประวัติ',log(saved),''].join('\n'));
+  for(const {key,title,report,progress,alerts,saved} of rows){
+    writeFileSync(join(workPath(root,key),'status.md'),generated+['# '+key+' '+title,'','- สถานะ: **'+report.state+'**'+(progress?' · '+progress:''),'- ขั้นต่อไป: '+following(report),...alerts.map(x=>'- ⚠ '+x),'','## ประวัติ',log(saved),''].join('\n'));
   }
   if(!rows.length)return;
   const wiki=join(root,'wiki');
   mkdirSync(wiki,{recursive:true});
   const link=(key:string)=>'['+key+'](../work/'+key+'/status.md)';
   writeFileSync(join(wiki,'README.md'),generated+['# Wiki','','|งาน|ชื่อ|สถานะ|ขั้นต่อไป|','|---|---|---|---|',
-    ...rows.map(x=>'|'+[link(x.key),cell(x.title),x.report.state+(x.progress?' '+x.progress:''),cell(following(x.report))].join('|')+'|'),
+    ...rows.map(x=>'|'+[link(x.key),cell(x.title),x.report.state+(x.progress?' '+x.progress:''),cell([...x.alerts.map(y=>'⚠ '+y),following(x.report)].join(' · '))].join('|')+'|'),
     '','ความรู้จากงาน: [knowledge.md](knowledge.md)',''].join('\n'));
   const known=rows.filter(x=>x.saved.approvals.design||x.saved.approvals.plan);
   writeFileSync(join(wiki,'knowledge.md'),generated+['# ความรู้จากงานที่อนุมัติแล้ว','',
@@ -460,12 +492,12 @@ export function refresh(root:string){
 }
 export function handoff(root:string,key:string){
   const {texts}=load(root,key);
-  const {title,report,saved,progress,spec}=summary(root,key);
+  const {title,report,saved,progress,alerts,spec}=summary(root,key);
   const plan=report.state==='BUILD'?subs(key,texts).map(x=>'- ['+(saved.done[x]?'x':' ')+'] '+x+(saved.done[x]?' · '+saved.done[x]:'')):[];
   const file='work/'+key+'/handoff.md';
   const related=list(root).filter(x=>x.startsWith(key+'/')||read(ticketPath(root,x)).includes('\nพบระหว่างทำ: '+key+'\n')).map(x=>'- '+x+' · '+summary(root,x).report.state);
   writeFileSync(join(root,file),generated+['# ส่งต่อ '+key+' '+title,'','สร้างเมื่อ '+new Date().toISOString(),'',
-    '## ตอนนี้อยู่ตรงไหน','- สถานะ: **'+report.state+'**'+(progress?' · '+progress:''),'- ขั้นต่อไป: '+following(report),'- เริ่มด้วย: `npm run work -- next '+key+'`',...plan,'',
+    '## ตอนนี้อยู่ตรงไหน','- สถานะ: **'+report.state+'**'+(progress?' · '+progress:''),'- ขั้นต่อไป: '+following(report),...alerts.map(x=>'- ⚠ '+x),'- เริ่มด้วย: `npm run work -- next '+key+'`',...plan,'',
     '## Objective',spec.get('Objective')??spec.get('Root cause')??'ยังไม่ได้วิเคราะห์','',
     '## AC',spec.get('AC')??'ยังไม่มี','',
     '## คำถามค้าง',spec.get('คำถามค้าง')??'ยังไม่ได้วิเคราะห์','',
@@ -487,6 +519,11 @@ function outline(root:string,key:string){
 function show(root:string,r:Report){
   console.log(r.key+' · '+r.state);
   for(const problem of r.problems)console.log('- '+problem);
+  const {alerts}=summary(root,r.key);
+  for(const alert of alerts)console.log('⚠ '+alert);
+  // A finished child is not listed below, but the parent plan may have changed after it was finished.
+  for(const child of isParent(r.key)?list(root).filter(x=>dirname(x)===r.key):[])
+    for(const alert of summary(root,child).alerts)console.log('⚠ '+child+' '+alert);
   if(r.approve){
     if(r.approve.gate==='plan')console.log(outline(root,r.key));
     return console.log('สรุป '+reading(r)+(r.approve.gate==='review'&&!isParent(r.key)?' และ diff ของโค้ด':'')+' ให้เจ้าของงานในแชต ถามว่าอนุมัติไหม แล้วหยุดรอ\nเมื่อเจ้าของงานตอบตกลงหลังเห็นสรุปนี้ ให้ AI รัน: npm run work -- approve '+r.key+' '+r.approve.gate+' '+r.approve.revision+' "คำตอบของเจ้าของงาน"');
@@ -496,7 +533,7 @@ function show(root:string,r:Report){
     const where='delivery/'+r.key+'/code';
     return console.log('แผนอนุมัติแล้ว ทำต่อได้จนครบโดยไม่ต้องถามอีก งานย่อยที่เหลือ: '+r.open!.join(', ')+'\n'+(existsSync(join(root,where))?'แก้โค้ดใน '+where:'เริ่มด้วย: npm run work -- start '+r.key)+' จบแต่ละข้อด้วย npm run work -- done '+r.key+' '+r.open![0]+' หลักฐาน');
   }
-  if(r.state==='DONE'&&r.code)return console.log('ถามเจ้าของงานว่าจะให้ push ไหม ถ้าตกลงให้ AI รัน: git -C '+r.code+' push -u origin HEAD แล้ว push repo SDLC นี้');
+  if(r.state==='DONE'&&r.code&&!alerts.length)return console.log('ถามเจ้าของงานว่าจะให้ push ไหม ถ้าตกลงให้ AI รัน: git -C '+r.code+' push -u origin HEAD แล้ว push repo SDLC นี้');
   if(r.children)return console.log('งานลูกที่ยังไม่จบ:\n'+r.children.map(x=>'- '+x).join('\n'));
   if(r.file)console.log('แก้ไฟล์ '+r.file+' ตาม .agents/skills/ai-workflow/'+{EP:'epic',ST:'story',TK:'task',BUG:'task'}[typeOf(r.key)]+'.md');
 }
@@ -521,8 +558,8 @@ if(import.meta.main){
       for(const path of approve(root,key,rest[0]??'',rest[1]??'',rest.slice(2).join(' ')))console.log('สร้าง '+path);
       show(root,next(root,key));saved='อนุมัติ '+rest[0];
     }else if(action==='status'||action==='wiki')for(const k of list(root)){
-      const {title,report,progress}=summary(root,k);
-      console.log(k+' '+title+' · '+report.state+(progress?' · '+progress:'')+(report.state==='ERROR'?' · '+report.problems.join():''));
+      const {title,report,progress,alerts}=summary(root,k);
+      console.log(k+' '+title+' · '+report.state+(progress?' · '+progress:'')+(report.state==='ERROR'?' · '+report.problems.join():'')+alerts.map(x=>'\n  ⚠ '+x).join(''));
     }else throw Error('ใช้ new TYPE ชื่องาน, next KEY, approve KEY GATE REVISION คำตอบของเจ้าของงาน, build KEY, start KEY, done KEY SUB หลักฐาน, commit KEY สิ่งที่แก้, review KEY, bug KEY อาการ, note KEY ข้อความ, handoff KEY, status หรือ wiki');
     if(!saved)refresh(root);
     else try{sync(root,key,saved)}

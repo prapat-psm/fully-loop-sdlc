@@ -19,6 +19,7 @@ npm run work -- note KEY "สิ่งที่คนต่อไปต้อง
 npm run work -- handoff KEY                     # สรุปส่งต่อให้ทีม
 ```
 
+- บรรทัดที่ขึ้นต้นด้วย `⚠` คือโค้ดที่เปลี่ยนหลังตรวจรับ หรืองานลูกที่ไม่ตรงกับแผนแม่ บอกเจ้าของงานก่อนทำต่อ
 - ถ้า `status.md` หรือ `wiki/` ชนกันตอน merge ให้รัน `status` เพื่อสร้างใหม่
 - อนุมัติแผนซ้ำจะสร้างเฉพาะ ticket ลูกที่ยังไม่มี ไม่แก้ใบเดิม
 - Task ที่ขึ้นกับ Task อื่นซึ่งยังไม่ merge จะแตกต่อจาก branch นั้น หลัง merge แบบ squash ให้ลบ branch ในเครื่อง
@@ -37,7 +38,8 @@ npm run doctor                         # ตรวจเครื่องแล
 |---|---|---|
 |`next`|Next.js + vitest + pnpm|`vitest run`, `build`|
 |`next-npm`|Next.js + vitest + npm|`vitest run`, `build`|
-|`nest`|NestJS + pnpm|`build`, `test`, `test:e2e`|
+|`nest`|NestJS + Jest + pnpm|`build`, `test`, `test:e2e`|
+|`nest-vitest`|NestJS 12 ขึ้นไป + vitest + pnpm|`build`, `test`, `test:e2e`|
 |`loop`|ตัว Fully Loop เอง|`typecheck`, `test`|
 |`node`|Node ที่ใช้ `node --test`|`node --test`|
 
@@ -54,8 +56,6 @@ npm run agent -- custom opencode run --auto {prompt}   # CLI อื่น
 npm run agent -- test                                  # ตรวจว่าเขียนไฟล์และรันคำสั่งได้
 npm run plan                                           # วางแผนจาก brief.md
 npm run work -- build KEY                              # เขียนโค้ดจนครบทุก SUB
-npm run delivery -- preview APP-1.md                   # ticket เดี่ยวที่ไม่ผ่าน work/ ไม่ commit ให้
-npm run delivery -- run APP-1.md --approve REVISION
 ```
 
 - ทุกตัวในรายการเปิด sandbox ของตัวเองให้ บน Linux, Claude ต้องมี `bubblewrap` กับ `socat`, Grok ต้องมี `bubblewrap` ส่วน Gemini และ Qwen ต้องมี Docker หรือ Podman

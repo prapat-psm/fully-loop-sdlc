@@ -10,9 +10,8 @@ test('CLI mistakes print one clear line, not a stack trace',t=>{
   t.after(()=>rmSync(cwd,{recursive:true,force:true}));
   for(const [args,reason] of [
     [['main.ts','flow','check'],/Usage: main\.ts flow/],
-    [['delivery.ts','preview'],/Usage: delivery/],
-    [['delivery.ts','preview','APP-1.md'],/Run delivery link first/],
-    [['delivery.ts'],/Usage: delivery/]
+    [['work.ts','build','TK-001'],/ไม่พบ TK-001/],
+    [['work.ts'],/ใช้ new TYPE/]
   ] as [string[],RegExp][]){
     const r=cli(args,cwd);
     assert.equal(r.status,1);

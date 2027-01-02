@@ -5,7 +5,7 @@ import {existsSync,mkdirSync,mkdtempSync,readFileSync,realpathSync,rmSync,writeF
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {detectProfile,setup} from './setup.ts';
-import {prepare} from './delivery.ts';
+import {linked} from './delivery.ts';
 
 const next={dependencies:{next:'16.0.0'},devDependencies:{vitest:'4.0.0'},scripts:{build:'next build'}};
 function workspace(t:TestContext,pkg:object=next,lock='pnpm-lock.yaml'){
@@ -87,10 +87,7 @@ test('the Next.js checks run vitest once, never in watch mode',t=>{
   ] as const){
     const {root,app}=workspace(t,next,lock);
     setup(root,app);
-    const ticket=join(root,'APP-1.md');
-    writeFileSync(ticket,'add page');
-    writeFileSync(join(root,'agent.local.json'),'{"name":"codex"}');
-    const {checks}=prepare(root,ticket);
+    const {checks}=linked(root);
     assert.deepEqual(checks.slice(0,2),[install,vitest]);
     assert.deepEqual(checks[2].slice(-2),['run','build']);
   }
@@ -98,6 +95,11 @@ test('the Next.js checks run vitest once, never in watch mode',t=>{
 test('detects Nest and explains what it cannot detect',t=>{
   const nest=workspace(t,{dependencies:{'@nestjs/core':'11.0.0'}});
   assert.equal(detectProfile(nest.app),'nest');
+  // Nest 12 starts new apps with vitest, which stops at Jest's --runInBand.
+  const nest12=workspace(t,{dependencies:{'@nestjs/core':'12.0.1'},devDependencies:{vitest:'5.1.2'}});
+  setup(nest12.root,nest12.app);
+  assert.equal(nest12.json('codebase.local.json').profile,'nest-vitest');
+  assert(!linked(nest12.root).checks.flat().includes('--runInBand'));
   const noVitest=workspace(t,{dependencies:{next:'16.0.0'}});
   assert.throws(()=>detectProfile(noVitest.app),/vitest/);
   const yarn=workspace(t,next,'yarn.lock');
